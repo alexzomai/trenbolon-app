@@ -91,8 +91,16 @@ describe("roundtrip", () => {
       setIndex: 0,
       now: T0,
     })
-    expect(state.lastSet).toEqual({ at: T0, kind: "set" })
-    expect(parseState(serializeState(state), T0)!.lastSet).toEqual({ at: T0, kind: "set" })
+    expect(state.lastSet).toEqual({ at: T0, kind: "set", carry: 0 })
+    expect(parseState(serializeState(state), T0)!.lastSet).toEqual(state.lastSet)
+
+    const carried = { ...state, lastSet: { at: T0, kind: "exercise" as const, carry: 12_000 } }
+    expect(parseState(serializeState(carried), T0)!.lastSet).toEqual(carried.lastSet)
+    // A carry that makes no sense is no carry; the mark itself still stands.
+    for (const carry of [undefined, -5, "much", null]) {
+      const raw = { ...JSON.parse(serializeState(state)), lastSet: { at: T0, kind: "set", carry } }
+      expect(parseState(JSON.stringify(raw), T0)!.lastSet).toEqual({ at: T0, kind: "set", carry: 0 })
+    }
 
     for (const lastSet of [undefined, null, "soon", { at: "soon", kind: "set" }, { at: T0, kind: "nap" }]) {
       const raw = { ...JSON.parse(serializeState(state)), lastSet }
