@@ -30,6 +30,8 @@ import {
   type WorkoutId,
 } from "./workout-plan"
 import { parseSavedWorkout, type SavedWorkout } from "./saved-workouts"
+// A cycle, but a harmless one: each module calls the other only at run time.
+import { carryAfterMark } from "./workout-estimate"
 
 export { isRestPreset, isRestSeconds }
 
@@ -87,10 +89,15 @@ export interface ClockState {
  * The most recently marked set: when it was marked and which rest it earned.
  * Recorded whether or not the rest timer is enabled, so the finish estimate
  * knows a rest is being taken even when no countdown shows it.
+ *
+ * `carry` is how far past this set the workout already was when it was marked,
+ * in milliseconds of plan time: sets are often marked late, several at once,
+ * and the time that went by before the mark is not lost. See `workout-estimate`.
  */
 export interface LastSet {
   at: number
   kind: RestKind
+  carry: number
 }
 
 export interface WorkoutState {
@@ -446,7 +453,7 @@ export function workoutReducer(state: WorkoutState, action: WorkoutAction): Work
       // out-of-order marks too: what counts is that nothing of it is left.
       const kind: RestKind =
         countCompletedFor(next, exercise) >= setsFor(next, exercise) ? "exercise" : "set"
-      next.lastSet = { at: action.now, kind }
+      next.lastSet = { at: action.now, kind, carry: carryAfterMark(state, action.now) }
 
       // The last remaining set ends the workout instead of starting another rest.
       if (complete || !state.timerEnabled) {

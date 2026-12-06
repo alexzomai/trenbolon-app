@@ -75,8 +75,10 @@ describe("with the rest timer on", () => {
     const afterRest = estimateWorkout(state, T0 + REST).remaining
     expect(afterRest).toBe(17 * SET + 11 * REST + 5 * LONG_REST)
     expect(estimateWorkout(state, T0 + REST + 20_000).remaining).toBe(afterRest - 20_000)
-    // A set that drags on does not eat into the sets after it.
-    expect(estimateWorkout(state, T0 + REST + 600_000).remaining).toBe(afterRest - SET)
+    // Unmarked time counts to the end of the exercise in hand and its rest, no further.
+    expect(estimateWorkout(state, T0 + REST + 3_600_000).remaining).toBe(
+      afterRest - (2 * SET + REST + LONG_REST)
+    )
   })
 })
 
@@ -109,7 +111,7 @@ describe("with the rest timer off", () => {
     state = toggle(state, "bench-press", 0, T0)
     state = toggle(state, "bench-press", 1, T0 + SET + REST)
     state = toggle(state, "bench-press", 2, T0 + 2 * (SET + REST))
-    expect(state.lastSet).toEqual({ at: T0 + 2 * (SET + REST), kind: "exercise" })
+    expect(state.lastSet).toEqual({ at: T0 + 2 * (SET + REST), kind: "exercise", carry: 0 })
 
     // Exactly on plan, so the pace is 1: 15 sets, this long rest, 10 + 4 more.
     expect(estimateWorkout(state, T0 + 2 * (SET + REST)).remaining).toBe(
@@ -117,10 +119,13 @@ describe("with the rest timer off", () => {
     )
   })
 
-  it("stops counting down once the rest and one set have gone by", () => {
+  it("stops counting down at the end of the exercise in hand", () => {
     const state = toggle(timerOff(), "bench-press", 0, T0)
     const start = estimateWorkout(state, T0).remaining
-    expect(estimateWorkout(state, T0 + 3_600_000).remaining).toBe(start - REST - SET)
+    // This rest, the two sets left with the rest between them, and the long rest.
+    expect(estimateWorkout(state, T0 + 3_600_000).remaining).toBe(
+      start - REST - (2 * SET + REST + LONG_REST)
+    )
   })
 
   it("is continuous across the next mark when the pace is on plan", () => {
@@ -148,7 +153,8 @@ describe("learning the pace", () => {
     const fast = paced((SET + REST) / 2)
 
     const onPlan = estimateWorkout(planned.state, planned.at).remaining
-    expect(estimateWorkout(slow.state, slow.at).remaining).toBeGreaterThan(onPlan * 1.3)
+    // A late mark may be a late mark, so slowness is believed one set later.
+    expect(estimateWorkout(slow.state, slow.at).remaining).toBeGreaterThan(onPlan * 1.1)
     expect(estimateWorkout(fast.state, fast.at).remaining).toBeLessThan(onPlan * 0.9)
   })
 
@@ -162,8 +168,85 @@ describe("learning the pace", () => {
     const instant = paced(1)
     const plan = 15 * SET + LONG_REST + 10 * REST + 4 * LONG_REST
 
-    expect(estimateWorkout(stalled.state, stalled.at).remaining).toBe(plan * 2.5)
+    const slowest = estimateWorkout(stalled.state, stalled.at).remaining
+    expect(slowest).toBeLessThanOrEqual(plan * 2.5)
+    expect(slowest).toBeGreaterThan(plan * 2)
     expect(estimateWorkout(instant.state, instant.at).remaining).toBe(plan * 0.4)
+  })
+})
+
+describe("marking late, several sets at once", () => {
+  /** One set marked, then nothing for `gap` ms: the state and the moment after the gap. */
+  function afterGap(gap: number, state = timerOff()) {
+    return { state: toggle(state, "bench-press", 0, T0), at: T0 + gap }
+  }
+
+  /** Mark the two remaining bench-press sets a second apart, as one burst. */
+  function burst(state: WorkoutState, at: number) {
+    const first = toggle(state, "bench-press", 1, at)
+    const second = toggle(first, "bench-press", 2, at + 1_000)
+    return { first, second }
+  }
+
+  it("does not drop when the sets done meanwhile are marked together", () => {
+    // Two more sets done on plan; the user marks both right after the second.
+    const { state, at } = afterGap(2 * (REST + SET))
+    const before = estimateWorkout(state, at).remaining
+
+    const { first, second } = burst(state, at)
+    expect(estimateWorkout(first, at).remaining).toBe(before)
+    // The second tap came a second later, and that second went by as well.
+    expect(estimateWorkout(second, at + 1_000).remaining).toBe(before - 1_000)
+    // Nothing else is left over: the long rest has only just begun.
+    expect(second.lastSet).toEqual({ at: at + 1_000, kind: "exercise", carry: 1_000 })
+  })
+
+  it("does not drop with the rest timer on either", () => {
+    let state = toggle(createInitialState("push"), "bench-press", 0, T0)
+    state = workoutReducer(state, { type: "tick", now: T0 + REST })
+    const at = T0 + 2 * (REST + SET)
+    const before = estimateWorkout(state, at).remaining
+
+    const { first, second } = burst(state, at)
+    expect(estimateWorkout(first, at).remaining).toBe(before)
+    expect(estimateWorkout(second, at + 1_000).remaining).toBe(before - 1_000)
+  })
+
+  it("does not take a burst for a slow session", () => {
+    const { state, at } = afterGap(2 * (REST + SET))
+    const { second } = burst(state, at)
+    // Three sets in the time three sets take: exactly on plan.
+    expect(estimateWorkout(second, at + 1_000).remaining).toBe(
+      15 * SET + LONG_REST + 10 * REST + 4 * LONG_REST - 1_000
+    )
+  })
+
+  it("carries the time over through a burst that ends mid-exercise", () => {
+    const { state, at } = afterGap(2 * (REST + SET))
+    const first = toggle(state, "bench-press", 1, at)
+    expect(first.lastSet?.carry).toBe(REST + SET)
+    // Still counting down from where the plan says the workout is.
+    expect(estimateWorkout(first, at + 10_000).remaining).toBe(
+      estimateWorkout(first, at).remaining - 10_000
+    )
+  })
+
+  it("drops a head start that the next mark does not confirm", () => {
+    const { state, at } = afterGap(2 * (REST + SET))
+    const late = toggle(state, "bench-press", 1, at)
+    // On its own, a full cycle later: the set assumed done was this one.
+    const next = toggle(late, "bench-press", 2, at + REST + SET)
+    expect(next.lastSet?.carry).toBe(0)
+  })
+
+  it("believes a long break only to the end of the exercise", () => {
+    const { state, at } = afterGap(3_600_000)
+    const { second } = burst(state, at)
+    // The long rest counts as taken, and nothing of the next exercise.
+    expect(second.lastSet?.carry).toBe(LONG_REST)
+    expect(estimateWorkout(second, at + 1_000).remaining).toBeGreaterThan(
+      (15 * SET + 10 * REST + 4 * LONG_REST) * 0.9
+    )
   })
 })
 

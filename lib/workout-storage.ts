@@ -209,9 +209,9 @@ function readClock(value: unknown): ClockState {
 /** The last marked set, read leniently: anything odd simply means "unknown". */
 function readLastSet(value: unknown): LastSet | null {
   if (!isPlainObject(value)) return null
-  const { at, kind } = value
+  const { at, kind, carry } = value
   if (!isFiniteTimestamp(at) || !REST_KINDS.includes(kind as RestKind)) return null
-  return { at, kind: kind as RestKind }
+  return { at, kind: kind as RestKind, carry: isFiniteNumber(carry) && carry > 0 ? carry : 0 }
 }
 
 function validateStringMap(value: unknown, workout: WorkoutDefinition): Record<string, string> | null {
