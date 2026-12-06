@@ -1,3 +1,4 @@
+import { CHIME_CYCLE_SECONDS, CHIME_NOTES, CHIME_PARTIALS } from "./chime"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
@@ -93,10 +94,10 @@ class FakeAudioContext {
   }
 }
 
-/** Pulses per burst — kept in step with the scheduler's pattern. */
-const PULSES_PER_BURST = 4
-/** Burst length + pause, in ms. */
-const CYCLE_MS = 1_650
+/** Oscillators per phrase: every note of the chime with each of its partials. */
+const PULSES_PER_BURST = CHIME_NOTES.length * CHIME_PARTIALS.length
+/** Phrase length + pause, in ms. */
+const CYCLE_MS = CHIME_CYCLE_SECONDS * 1000
 
 function ctx(): FakeAudioContext {
   expect(FakeAudioContext.instances).toHaveLength(1)
@@ -151,35 +152,30 @@ describe("support and unlocking", () => {
 })
 
 describe("startAlarm", () => {
-  it("schedules a multi-tone burst with ramped, bounded gain", () => {
+  it("schedules the chime as soft sine notes with ramped, bounded gain", () => {
     expect(startAlarm()).toBe(true)
 
     const { oscillators, gains } = ctx()
     expect(oscillators).toHaveLength(PULSES_PER_BURST)
-    expect(oscillators.map((o) => o.type)).toEqual([
-      "square",
-      "triangle",
-      "square",
-      "triangle",
-    ])
-    expect(oscillators.map((o) => o.frequency.events[0][1])).toEqual([
-      880, 1174.66, 880, 1174.66,
-    ])
+    // Sines only: no square or triangle edge to the sound.
+    expect(new Set(oscillators.map((o) => o.type))).toEqual(new Set(["sine"]))
+    expect(oscillators.map((o) => o.frequency.events[0][1])).toEqual(
+      CHIME_NOTES.flatMap(({ frequency }) => CHIME_PARTIALS.map(({ ratio }) => frequency * ratio))
+    )
 
-    // Pulses are sequential, never piled on the same instant.
+    // The notes are struck one after another, each with its partials together.
     const starts = oscillators.map((o) => o.startedAt!)
-    expect(starts).toEqual([...starts].sort((a, b) => a - b))
-    expect(new Set(starts).size).toBe(PULSES_PER_BURST)
-    // Each pulse stops before the next one starts.
-    oscillators.forEach((oscillator, index) => {
+    expect(starts).toEqual(
+      CHIME_NOTES.flatMap(({ offset }) => CHIME_PARTIALS.map(() => offset))
+    )
+    expect(new Set(starts).size).toBe(CHIME_NOTES.length)
+    for (const oscillator of oscillators) {
       expect(oscillator.stoppedAt!).toBeGreaterThan(oscillator.startedAt!)
-      if (index + 1 < oscillators.length) {
-        expect(oscillator.stoppedAt!).toBeLessThanOrEqual(starts[index + 1])
-      }
-    })
+      // The whole phrase is over before the next one starts.
+      expect(oscillator.stoppedAt!).toBeLessThan(CHIME_CYCLE_SECONDS)
+    }
 
-    // Every pulse ramps up from near-silence and back down, and stays quiet
-    // enough that four of them cannot clip.
+    // Every voice rises from near-silence and rings out to it again.
     for (const gain of gains) {
       const peaks = gain.gain.events.map(([, value]) => value)
       expect(Math.max(...peaks)).toBeLessThanOrEqual(0.3)

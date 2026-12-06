@@ -1,9 +1,9 @@
 /**
  * End-of-rest alarm via the Web Audio API.
  *
- * No audio file is fetched; the tone is synthesised. The alarm is a repeating
- * burst of alternating 880/1175 Hz pulses that keeps sounding until
- * `stopAlarm()` is called, so it is hard to miss mid-set.
+ * No audio file is fetched; the tone is synthesised. The alarm is the chime
+ * described in `chime.ts`, repeated until `stopAlarm()` is called, so it is
+ * hard to miss mid-set.
  *
  * Browsers only allow an AudioContext to start from a user gesture, so
  * `unlockAudio()` is called from the click handlers that can lead to a rest
@@ -17,6 +17,15 @@
  * late.
  */
 
+import {
+  CHIME_ATTACK_SECONDS,
+  CHIME_CYCLE_SECONDS,
+  CHIME_FLOOR,
+  CHIME_NOTES,
+  CHIME_NOTE_SECONDS,
+  CHIME_PARTIALS,
+} from "./chime"
+
 type AudioContextConstructor = new () => AudioContext
 
 let context: AudioContext | null = null
@@ -27,21 +36,7 @@ let repeatTimer: number | null = null
 /** Every node still in flight, so a stop can release the whole graph. */
 const liveVoices = new Set<{ oscillator: OscillatorNode; envelope: GainNode }>()
 
-// One burst: four pulses, alternating pitch and waveform, then a short pause.
-const PULSES = [
-  { frequency: 880, type: "square" },
-  { frequency: 1174.66, type: "triangle" },
-  { frequency: 880, type: "square" },
-  { frequency: 1174.66, type: "triangle" },
-] as const
-const PULSE_LENGTH = 0.18
-const PULSE_GAP = 0.12
-const BURST_PAUSE = 0.45
-/** Gain stays well under 1 even with four pulses in flight — no clipping. */
-const PEAK_GAIN = 0.25
-const CYCLE_MS = Math.round(
-  (PULSES.length * (PULSE_LENGTH + PULSE_GAP) + BURST_PAUSE) * 1000
-)
+const CYCLE_MS = Math.round(CHIME_CYCLE_SECONDS * 1000)
 
 function getAudioContextConstructor(): AudioContextConstructor | null {
   if (typeof window === "undefined") return null
@@ -73,43 +68,43 @@ export function unlockAudio(): void {
   }
 }
 
-/** Schedule one burst of pulses. Caller has already checked the generation. */
+/** Schedule one phrase of the chime. Caller has already checked the generation. */
 function playBurst(ctx: AudioContext): void {
   const now = ctx.currentTime
 
-  PULSES.forEach(({ frequency, type }, index) => {
-    const offset = index * (PULSE_LENGTH + PULSE_GAP)
-    const oscillator = ctx.createOscillator()
-    oscillator.type = type
-    oscillator.frequency.setValueAtTime(frequency, now + offset)
+  for (const { frequency, offset } of CHIME_NOTES) {
+    for (const { ratio, gain } of CHIME_PARTIALS) {
+      const start = now + offset
+      const oscillator = ctx.createOscillator()
+      oscillator.type = "sine"
+      oscillator.frequency.setValueAtTime(frequency * ratio, start)
 
-    // Ramped edges: an abrupt start or stop is audible as a click.
-    const envelope = ctx.createGain()
-    envelope.gain.setValueAtTime(0.0001, now + offset)
-    envelope.gain.exponentialRampToValueAtTime(PEAK_GAIN, now + offset + 0.02)
-    envelope.gain.exponentialRampToValueAtTime(
-      0.0001,
-      now + offset + PULSE_LENGTH
-    )
+      // Struck, then left to ring out: a quick rise and a long exponential
+      // fall. Both edges are ramped, since an abrupt one is audible as a click.
+      const envelope = ctx.createGain()
+      envelope.gain.setValueAtTime(CHIME_FLOOR, start)
+      envelope.gain.exponentialRampToValueAtTime(gain, start + CHIME_ATTACK_SECONDS)
+      envelope.gain.exponentialRampToValueAtTime(CHIME_FLOOR, start + CHIME_NOTE_SECONDS)
 
-    oscillator.connect(envelope)
-    envelope.connect(ctx.destination)
+      oscillator.connect(envelope)
+      envelope.connect(ctx.destination)
 
-    const voice = { oscillator, envelope }
-    liveVoices.add(voice)
-    oscillator.onended = () => {
-      liveVoices.delete(voice)
-      try {
-        oscillator.disconnect()
-        envelope.disconnect()
-      } catch {
-        // Already torn down by stopAlarm; nothing left to release.
+      const voice = { oscillator, envelope }
+      liveVoices.add(voice)
+      oscillator.onended = () => {
+        liveVoices.delete(voice)
+        try {
+          oscillator.disconnect()
+          envelope.disconnect()
+        } catch {
+          // Already torn down by stopAlarm; nothing left to release.
+        }
       }
-    }
 
-    oscillator.start(now + offset)
-    oscillator.stop(now + offset + PULSE_LENGTH + 0.02)
-  })
+      oscillator.start(start)
+      oscillator.stop(start + CHIME_NOTE_SECONDS + 0.02)
+    }
+  }
 }
 
 function runCycle(ctx: AudioContext, ownGeneration: number): boolean {
@@ -129,7 +124,7 @@ function runCycle(ctx: AudioContext, ownGeneration: number): boolean {
 
 /**
  * Start the repeating end-of-rest alarm. Any alarm already sounding is stopped
- * first, so bursts never overlap. Returns false when nothing could be played.
+ * first, so phrases never overlap. Returns false when nothing could be played.
  */
 export function startAlarm(onStarted?: () => void, expiresAt = Infinity): boolean {
   stopAlarm()
