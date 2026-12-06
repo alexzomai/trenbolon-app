@@ -27,7 +27,6 @@ import { isWorkoutId, type WorkoutId } from "@/lib/workout-plan"
 import { RestAudio, FRESH_ALARM_MS, type RestAudioStatus } from "@/lib/rest-audio"
 import { type RestKind, type RestSettings, type WorkoutAction } from "@/lib/workout-state"
 import {
-  buildResultsText,
   countCompleted,
   createInitialState,
   elapsedMs,
@@ -52,8 +51,6 @@ import {
   saveState,
   subscribeStorageHealth,
 } from "@/lib/workout-storage"
-
-type CopyStatus = { kind: "idle" } | { kind: "ok" } | { kind: "error"; message: string }
 
 /** How often the running clock is re-read. Display granularity only — the
  *  timer itself is deadline-based, so a throttled tab stays correct. */
@@ -86,7 +83,6 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
   // Fixed for the lifetime of the instance; optimistic on the server so the
   // prerendered HTML never claims audio is missing.
   const [audioSupported] = useState(() => (hydrated ? isAudioSupported() || typeof Audio !== "undefined" : true))
-  const [copyStatus, setCopyStatus] = useState<CopyStatus>({ kind: "idle" })
   // Transient UI only: whether the repeating alarm is sounding right now. It is
   // never persisted, so a reload never shows a stop button for an old rest.
   const [alarmActive, setAlarmActive] = useState(false)
@@ -255,7 +251,6 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
     silenceAlarm()
     dispatchTimer({ type: "reset" })
     lastBeepRef.current = null
-    setCopyStatus({ kind: "idle" })
   }, [silenceAlarm, dispatchTimer])
 
   /** Confirmed by the selector when needed; starts the chosen workout from scratch. */
@@ -265,7 +260,6 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
     // The new session has an idle timer, so the clock interval stops on its own;
     // forgetting the last beep keeps a finished rest from sounding again.
     lastBeepRef.current = null
-    setCopyStatus({ kind: "idle" })
     setNow(Date.now())
   }, [silenceAlarm, dispatchTimer])
 
@@ -274,25 +268,8 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
     silenceAlarm()
     dispatch({ type: "start-saved-workout", workout: saved })
     lastBeepRef.current = null
-    setCopyStatus({ kind: "idle" })
     setNow(Date.now())
   }, [silenceAlarm])
-
-  const handleCopy = useCallback(async () => {
-    const text = buildResultsText(state)
-    try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("буфер обмена недоступен в этом браузере")
-      }
-      await navigator.clipboard.writeText(text)
-      setCopyStatus({ kind: "ok" })
-    } catch (error) {
-      setCopyStatus({
-        kind: "error",
-        message: error instanceof Error ? error.message : "неизвестная ошибка",
-      })
-    }
-  }, [state])
 
   // --- derived ------------------------------------------------------------
   const completed = countCompleted(state)
@@ -444,16 +421,7 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
         ))}
       </ol>
 
-      {/* grow + wrap: side by side when both fit, full width each when they do not. */}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          className="h-11 grow px-3 font-normal"
-          onClick={handleCopy}
-        >
-          Скопировать результаты
-        </Button>
+      <div className="mt-4 flex">
         <Button
           type="button"
           variant="secondary"
@@ -480,17 +448,6 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
           </AlertDialogContent>
         </AlertDialog>
       </div>
-
-      <p role="status" aria-live="polite" className="mt-3 min-h-5 text-sm">
-        {copyStatus.kind === "ok" && (
-          <span className="text-success">Результаты скопированы в буфер обмена.</span>
-        )}
-        {copyStatus.kind === "error" && (
-          <span className="text-destructive">
-            Не удалось скопировать результаты: {copyStatus.message}.
-          </span>
-        )}
-      </p>
 
       {/* Actionable, so it stays on the page rather than hiding in the ⓘ panel. */}
       {!storageAvailable && (

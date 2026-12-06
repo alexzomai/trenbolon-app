@@ -7,7 +7,6 @@ import {
   type WorkoutId,
 } from "./workout-plan"
 import {
-  buildResultsText,
   countCompleted,
   countCompletedFor,
   createInitialState,
@@ -27,9 +26,7 @@ import {
 
 const T0 = 1_700_000_000_000
 
-const PULL = getWorkout("pull")
 const PUSH = getWorkout("push")
-const LEGS = getWorkout("legs")
 
 /** An exercise of the state's own workout, by id. */
 function ex(state: WorkoutState, exerciseId: string) {
@@ -521,75 +518,5 @@ describe("reset", () => {
     expect(reset.soundEnabled).toBe(true)
     expect(reset.timer.durationSeconds).toBe(90)
     expect(reset.timer.status).toBe("idle")
-  })
-})
-
-describe("buildResultsText", () => {
-  it("reports the current workout title, live edits and real totals", () => {
-    let state = createInitialState("push")
-    state = toggle(state, "bench-press", 0)
-    state = workoutReducer(state, {
-      type: "set-weight",
-      exerciseId: "bench-press",
-      value: "15",
-    })
-    state = workoutReducer(state, { type: "set-reps", exerciseId: "bench-press", value: "6" })
-
-    const text = buildResultsText(state)
-    expect(text).toContain("Грудь")
-    expect(text).toContain("1. Жим лёжа — 3 × 6 повт., вес 15 кг — выполнено 1/3")
-    expect(text).toContain(
-      "2. Жим на наклонной — 3 × 8–12 повт., вес не указан — выполнено 0/3"
-    )
-    expect(text).toContain("6. Трицепс на блоке — 3 × 10–15 повт., вес не указан — выполнено 0/3")
-    expect(text).toContain("Итого: 1 / 18 подходов (6%)")
-    expect(text).toContain("Отдых между подходами: 90 с")
-  })
-
-  it("keeps free text out of the kilogram and repetition units", () => {
-    let state = createInitialState("legs")
-    state = workoutReducer(state, {
-      type: "set-weight",
-      exerciseId: "decline-crunch",
-      value: "свой вес",
-    })
-    state = workoutReducer(state, {
-      type: "set-reps",
-      exerciseId: "calf-raise",
-      value: "до отказа",
-    })
-
-    const text = buildResultsText(state)
-    expect(text).toContain("6. Пресс на наклонной скамье — 3 × 12–15 повт., вес: свой вес")
-    expect(text).toContain(
-      "5. Подъём на икры стоя — 3 × до отказа, вес не указан"
-    )
-  })
-
-  it("follows the current workout, not a fixed one", () => {
-    const text = buildResultsText(createInitialState("legs"))
-
-    expect(text).toContain("Ноги")
-    expect(text).toContain("6. Пресс на наклонной скамье — 3 × 12–15 повт., вес не указан")
-    expect(text).toContain("Итого: 0 / 18 подходов (0%)")
-    expect(text).not.toContain("Жим лёжа")
-  })
-
-  it("starts from the Pull day by default", () => {
-    const text = buildResultsText(createInitialState())
-    expect(text).toContain("Спина")
-    expect(text).toContain(
-      "1. Подтягивания или тяга верхнего блока — 3 × 6–10 повт., вес не указан — выполнено 0/3"
-    )
-    expect(text).toContain("Итого: 0 / 18 подходов (0%)")
-  })
-
-  it("names every exercise of every workout exactly once", () => {
-    for (const workout of [PULL, PUSH, LEGS]) {
-      const text = buildResultsText(createInitialState(workout.id))
-      workout.exercises.forEach((exercise, index) => {
-        expect(text).toContain(`${index + 1}. ${exercise.name} —`)
-      })
-    }
   })
 })
