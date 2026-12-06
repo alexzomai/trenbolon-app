@@ -83,6 +83,16 @@ export interface ClockState {
   finishedAt: number | null
 }
 
+/**
+ * The most recently marked set: when it was marked and which rest it earned.
+ * Recorded whether or not the rest timer is enabled, so the finish estimate
+ * knows a rest is being taken even when no countdown shows it.
+ */
+export interface LastSet {
+  at: number
+  kind: RestKind
+}
+
 export interface WorkoutState {
   /** Which workout this session is: a built-in id or a saved workout's id. */
   workoutId: WorkoutId | SavedWorkout["id"]
@@ -106,6 +116,8 @@ export interface WorkoutState {
   rest: RestSettings
   timer: TimerState
   clock: ClockState
+  /** Null until a set is marked in this session. Unmarking leaves it as it was. */
+  lastSet: LastSet | null
   /**
    * Timestamp of the most recent *natural* rest completion. Bumped only by the
    * `tick` action, so restoring an already-expired timer from storage never
@@ -210,6 +222,7 @@ export function createInitialState(
     rest,
     timer: createInitialTimer(rest.mode === "custom" ? rest.customSeconds : rest.presetSeconds),
     clock: { startedAt: null, finishedAt: null },
+    lastSet: null,
     beepAt: null,
   }
 }
@@ -429,15 +442,16 @@ export function workoutReducer(state: WorkoutState, action: WorkoutAction): Work
         finishedAt: complete ? action.now : null,
       }
 
-      // The last remaining set ends the workout instead of starting another rest.
-      if (complete || !state.timerEnabled) {
-        return { ...next, timer: createInitialTimer(restSecondsFor(state, "set")) }
-      }
-
       // Completing an exercise earns the longer between-exercise rest. Works for
       // out-of-order marks too: what counts is that nothing of it is left.
       const kind: RestKind =
         countCompletedFor(next, exercise) >= setsFor(next, exercise) ? "exercise" : "set"
+      next.lastSet = { at: action.now, kind }
+
+      // The last remaining set ends the workout instead of starting another rest.
+      if (complete || !state.timerEnabled) {
+        return { ...next, timer: createInitialTimer(restSecondsFor(state, "set")) }
+      }
 
       return { ...next, timer: startTimer(restSecondsFor(state, kind), kind, action.now) }
     }
