@@ -1,3 +1,5 @@
+import { chimeSample } from "./chime"
+
 /** A single finite media timeline: silence for the rest, then a 30 s alarm.
  * No JS callback or source change is required at the deadline. This improves
  * the chance of lock-screen playback, but silence does NOT defeat OS suspension.
@@ -25,14 +27,8 @@ export function makeRestWav(restMs: number): ArrayBuffer {
   view.setUint16(32, 2, true); view.setUint16(34, 16, true)
   text(36, "data"); view.setUint32(40, samples * 2, true)
   for (let i = silentSamples; i < samples; i++) {
-    const t = (i - silentSamples) / RATE
-    const cycle = t % 1.65
-    const pulse = Math.floor(cycle / 0.3)
-    const phase = cycle % 0.3
-    if (pulse >= 4 || phase >= 0.18) continue
-    const envelope = Math.min(1, phase / 0.02, (0.18 - phase) / 0.02)
-    const frequency = pulse % 2 ? 1174.66 : 880
-    view.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * frequency * t) * envelope * 8191), true)
+    const sample = chimeSample((i - silentSamples) / RATE)
+    if (sample !== 0) view.setInt16(44 + i * 2, Math.round(sample * 32767), true)
   }
   return buffer
 }
