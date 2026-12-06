@@ -112,7 +112,7 @@ describe("roundtrip", () => {
     saveState(createInitialState("legs"))
     const raw = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!)
     expect(raw.version).toBe(SCHEMA_VERSION)
-    expect(SCHEMA_VERSION).toBe(3)
+    expect(SCHEMA_VERSION).toBe(4)
     expect(raw.workoutId).toBe("legs")
   })
 
@@ -240,6 +240,7 @@ describe("corrupt and incompatible data", () => {
     ["a missing version", validRecord({ version: undefined })],
     ["the superseded v1 schema", validRecord({ version: 1 })],
     ["the superseded v2 schema", validRecord({ version: 2 })],
+    ["the superseded v3 schema", validRecord({ version: 3 })],
     ["a newer schema version", validRecord({ version: SCHEMA_VERSION + 1 })],
     ["a missing workout id", validRecord({ workoutId: undefined })],
     ["an unknown workout id", validRecord({ workoutId: "arms" })],
@@ -301,19 +302,20 @@ describe("corrupt and incompatible data", () => {
     expect(loadState(T0)).toEqual(createInitialState("push"))
   })
 
-  it("rejects a v2 record of the superseded plan, old weights and all", () => {
-    // Exactly what the previous plan saved: six exercises, a four-set row,
-    // its own weights and rep ranges, and a chosen butterfly set count.
+  it("rejects a v3 record of the superseded plan, old weights and all", () => {
+    // Exactly what the previous plan saved: seven exercises of three sets,
+    // 12–15 reps everywhere, plus an edited weight.
     write({
-      version: 2,
+      version: 3,
       workoutId: "pull",
       completed: {
-        "lat-pulldown-wide": [true, true, false, false],
+        "lat-pulldown-wide": [true, false, false],
         "seated-row": [false, false, false],
         "bent-over-row": [false, false, false],
         "rear-delt-raise": [false, false, false],
         shrugs: [false, false, false],
         "biceps-curl": [false, false, false],
+        "back-hyperextension": [false, false, false],
       },
       weights: {
         "lat-pulldown-wide": "",
@@ -322,16 +324,18 @@ describe("corrupt and incompatible data", () => {
         "rear-delt-raise": "",
         shrugs: "",
         "biceps-curl": "10",
+        "back-hyperextension": "",
       },
       reps: {
-        "lat-pulldown-wide": "8–12",
-        "seated-row": "10–12",
-        "bent-over-row": "10",
+        "lat-pulldown-wide": "12–15",
+        "seated-row": "12–15",
+        "bent-over-row": "12–15",
         "rear-delt-raise": "12–15",
-        shrugs: "12",
-        "biceps-curl": "10",
+        shrugs: "12–15",
+        "biceps-curl": "12–15",
+        "back-hyperextension": "12–15",
       },
-      setCounts: { "pec-deck": 2 },
+      setCounts: {},
       soundEnabled: false,
       timer: { status: "idle", durationSeconds: 120, deadline: null, remainingMs: null },
     })
@@ -340,9 +344,9 @@ describe("corrupt and incompatible data", () => {
 
     const fresh = loadOrCreateState(T0)
     expect(fresh).toEqual(createInitialState())
-    expect(fresh.reps["lat-pulldown-wide"]).toBe("12–15")
+    expect(fresh.reps["lat-pulldown-wide"]).toBe("6–10")
     expect(fresh.weights["biceps-curl"]).toBe("")
-    expect(totalSets(fresh)).toBe(21)
+    expect(totalSets(fresh)).toBe(18)
     expect(fresh.soundEnabled).toBe(true)
     expect(fresh.timer.durationSeconds).toBe(90)
   })

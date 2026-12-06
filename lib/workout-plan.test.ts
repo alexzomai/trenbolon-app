@@ -15,34 +15,31 @@ import {
   plannedTotalSets,
 } from "./workout-plan"
 
-/** The source note, verbatim: seven exercises per day, in order. */
-const SOURCE: Record<string, readonly string[]> = {
+/** The source note, verbatim: six exercises per day, in order, as [name, sets, reps]. */
+const SOURCE: Record<string, readonly (readonly [string, number, string])[]> = {
   pull: [
-    "Тяга верхнего блока широким хватом",
-    "Горизонтальная тяга",
-    "Тяга в наклоне / нижний блок узким хватом",
-    "Разведение гантелей в наклоне",
-    "Шраги со штангой/гантелями",
-    "Бицепс стоя",
-    "Гиперэкстензия на поясницу",
+    ["Подтягивания или тяга верхнего блока", 3, "6–10"],
+    ["Горизонтальная тяга", 3, "8–12"],
+    ["Тяга нижнего блока узким хватом", 3, "10–12"],
+    ["Разведение гантелей в наклоне", 3, "12–15"],
+    ["Бицепс стоя", 3, "10–12"],
+    ["Гиперэкстензия", 3, "12–15"],
   ],
   push: [
-    "Жим лёжа",
-    "Жим на наклонной",
-    "Жим гантелей сидя",
-    "Разведение гантелей в стороны стоя",
-    "Бабочка",
-    "Трицепс на «бычьих яйцах»",
-    "Подтягивания",
+    ["Жим лёжа", 3, "6–10"],
+    ["Жим на наклонной", 3, "8–12"],
+    ["Жим гантелей сидя", 3, "8–12"],
+    ["Разведение гантелей в стороны", 3, "12–15"],
+    ["«Бабочка»", 3, "12–15"],
+    ["Трицепс на блоке", 3, "10–15"],
   ],
   legs: [
-    "Жим ногами или Смит-приседания",
-    "Сгибание ног лёжа",
-    "Разгибание голени",
-    "Подъём на икры стоя",
-    "Пресс на наклонной скамье",
-    "Сгибание шеи лёжа на спине с блином",
-    "Гиперэкстензия на поясницу",
+    ["Жим ногами", 3, "8–12"],
+    ["Румынская тяга", 3, "8–12"],
+    ["Сгибание ног лёжа", 3, "10–15"],
+    ["Разгибание ног", 3, "12–15"],
+    ["Подъём на икры стоя", 3, "10–15"],
+    ["Пресс на наклонной скамье", 3, "12–15"],
   ],
 }
 
@@ -57,15 +54,15 @@ describe("plan shape", () => {
     ])
   })
 
-  it("has seven exercises in every workout", () => {
+  it("has six exercises in every workout", () => {
     for (const id of WORKOUT_IDS) {
-      expect(getWorkout(id).exercises).toHaveLength(7)
+      expect(getWorkout(id).exercises).toHaveLength(6)
     }
   })
 
-  it("totals 21 sets for every day", () => {
+  it("totals 18 sets for every day", () => {
     for (const id of WORKOUT_IDS) {
-      expect(plannedTotalSets(getWorkout(id))).toBe(21)
+      expect(plannedTotalSets(getWorkout(id))).toBe(18)
     }
   })
 
@@ -74,21 +71,10 @@ describe("plan shape", () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it("gives the two hyperextension rows distinct ids", () => {
-    expect(getWorkout("pull").exercises.at(-1)).toMatchObject({
-      id: "back-hyperextension",
-      name: "Гиперэкстензия на поясницу",
-    })
-    expect(getWorkout("legs").exercises.at(-1)).toMatchObject({
-      id: "legs-hyperextension",
-      name: "Гиперэкстензия на поясницу",
-    })
-  })
-
-  it("names the day without any muscle-group prose", () => {
-    expect(getWorkout("pull").title).toBe("Спина")
-    expect(getWorkout("push").title).toBe("Грудь")
-    expect(getWorkout("legs").title).toBe("Ноги")
+  it("names each day by its muscle groups, with a short selector label", () => {
+    expect(getWorkout("pull").title).toBe("Спина, бицепс")
+    expect(getWorkout("push").title).toBe("Грудь, плечи, трицепс")
+    expect(getWorkout("legs").title).toBe("Ноги, пресс")
     for (const id of WORKOUT_IDS) {
       expect(getWorkout(id)).not.toHaveProperty("description")
     }
@@ -126,21 +112,22 @@ describe("plan shape", () => {
 describe.each(WORKOUT_IDS)("%s day matches the source", (id) => {
   const exercises = getWorkout(id).exercises
 
-  it("keeps the source names in order", () => {
-    expect(exercises.map((exercise) => exercise.name)).toEqual(SOURCE[id])
+  it("keeps the source names, set counts and rep ranges in order", () => {
+    expect(exercises.map((exercise) => [exercise.name, exercise.sets, exercise.reps])).toEqual(
+      SOURCE[id]
+    )
   })
 
-  it("prescribes three sets of 12–15 everywhere, with a fixed count", () => {
+  it("prescribes three sets everywhere, with a fixed count", () => {
     for (const exercise of exercises) {
       expect(exercise.sets).toBe(3)
-      expect(exercise.reps).toBe("12–15")
       expect(exercise.setOptions).toBeUndefined()
       expect(maxSets(exercise)).toBe(3)
     }
   })
 
   it("prescribes no weight at all, not even bodyweight", () => {
-    expect(exercises.map((exercise) => exercise.weight)).toEqual(Array(7).fill(""))
+    expect(exercises.map((exercise) => exercise.weight)).toEqual(Array(6).fill(""))
   })
 
   it("carries no technique, drop-set or alternative hints beside the name", () => {
@@ -153,20 +140,23 @@ describe.each(WORKOUT_IDS)("%s day matches the source", (id) => {
 describe("the superseded plan is gone", () => {
   const names = WORKOUT_IDS.flatMap((id) => getWorkout(id).exercises.map((e) => e.name))
 
-  it("dropped the plank and the cable crunch", () => {
-    expect(names).not.toContain("Планка или скручивания на блоке")
+  it("dropped the exercises the new note leaves out", () => {
+    for (const stale of [
+      "Планка или скручивания на блоке",
+      "Шраги со штангой/гантелями",
+      "Подтягивания",
+      "Сгибание шеи лёжа на спине с блином",
+      "Гиперэкстензия на поясницу",
+    ]) {
+      expect(names).not.toContain(stale)
+    }
   })
 
-  it("keeps the explicit alternatives inside the exercise names", () => {
-    expect(names).toContain("Тяга в наклоне / нижний блок узким хватом")
-    expect(names).toContain("Жим ногами или Смит-приседания")
-  })
-
-  it("has no leftover weights or rep ranges from the old note", () => {
+  it("has no leftover weights or rep ranges from the older notes", () => {
     const entries = WORKOUT_IDS.flatMap((id) =>
       getWorkout(id).exercises.flatMap((e) => [e.weight, e.reps])
     )
-    for (const stale of ["10–13", "42–45", "свой вес", "до отказа", "8–12", "8–10"]) {
+    for (const stale of ["10–13", "42–45", "свой вес", "до отказа", "8–10"]) {
       expect(entries).not.toContain(stale)
     }
   })

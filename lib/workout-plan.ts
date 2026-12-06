@@ -1,6 +1,6 @@
 /**
  * Static workout plans — a local snapshot of the Obsidian note
- * "План тренировок.md" (Спина / Грудь / Ноги). Nothing here is fetched or synced
+ * "План тренировок.md" (Спина, бицепс / Грудь, плечи, трицепс / Ноги, пресс). Nothing here is fetched or synced
  * at runtime; editing this file is how the plan changes.
  *
  * The plan itself never changes while the app runs. Only the per-exercise
@@ -36,56 +36,49 @@ export interface Workout {
   exercises: readonly Exercise[]
 }
 
-/** Every exercise of the current plan: three sets of 12–15, no set weight. */
-const REPS = "12–15"
-
-function exercise(id: string, name: string): Exercise {
-  return { id, name, sets: 3, reps: REPS, weight: "" }
+function exercise(id: string, name: string, sets: number, reps: string): Exercise {
+  return { id, name, sets, reps, weight: "" }
 }
 
 const PULL: Workout = {
   id: "pull",
   label: "Спина",
-  title: "Спина",
+  title: "Спина, бицепс",
   exercises: [
-    exercise("lat-pulldown-wide", "Тяга верхнего блока широким хватом"),
-    exercise("seated-row", "Горизонтальная тяга"),
-    exercise("bent-over-row", "Тяга в наклоне / нижний блок узким хватом"),
-    exercise("rear-delt-raise", "Разведение гантелей в наклоне"),
-    exercise("shrugs", "Шраги со штангой/гантелями"),
-    exercise("biceps-curl", "Бицепс стоя"),
-    exercise("back-hyperextension", "Гиперэкстензия на поясницу"),
+    exercise("lat-pulldown-wide", "Подтягивания или тяга верхнего блока", 3, "6–10"),
+    exercise("seated-row", "Горизонтальная тяга", 3, "8–12"),
+    exercise("bent-over-row", "Тяга нижнего блока узким хватом", 3, "10–12"),
+    exercise("rear-delt-raise", "Разведение гантелей в наклоне", 3, "12–15"),
+    exercise("biceps-curl", "Бицепс стоя", 3, "10–12"),
+    exercise("back-hyperextension", "Гиперэкстензия", 3, "12–15"),
   ],
 }
 
 const PUSH: Workout = {
   id: "push",
   label: "Грудь",
-  title: "Грудь",
+  title: "Грудь, плечи, трицепс",
   exercises: [
-    exercise("bench-press", "Жим лёжа"),
-    exercise("incline-press", "Жим на наклонной"),
-    exercise("seated-dumbbell-press", "Жим гантелей сидя"),
-    exercise("lateral-raise", "Разведение гантелей в стороны стоя"),
-    exercise("pec-deck", "Бабочка"),
-    exercise("triceps-extension", "Трицепс на «бычьих яйцах»"),
-    exercise("pull-ups", "Подтягивания"),
+    exercise("bench-press", "Жим лёжа", 3, "6–10"),
+    exercise("incline-press", "Жим на наклонной", 3, "8–12"),
+    exercise("seated-dumbbell-press", "Жим гантелей сидя", 3, "8–12"),
+    exercise("lateral-raise", "Разведение гантелей в стороны", 3, "12–15"),
+    exercise("pec-deck", "«Бабочка»", 3, "12–15"),
+    exercise("triceps-extension", "Трицепс на блоке", 3, "10–15"),
   ],
 }
 
 const LEGS: Workout = {
   id: "legs",
   label: "Ноги",
-  title: "Ноги",
+  title: "Ноги, пресс",
   exercises: [
-    exercise("leg-press", "Жим ногами или Смит-приседания"),
-    exercise("leg-curl", "Сгибание ног лёжа"),
-    exercise("leg-extension", "Разгибание голени"),
-    exercise("calf-raise", "Подъём на икры стоя"),
-    exercise("decline-crunch", "Пресс на наклонной скамье"),
-    exercise("neck-curl", "Сгибание шеи лёжа на спине с блином"),
-    // Same movement as the back day's closing exercise, but its own session key.
-    exercise("legs-hyperextension", "Гиперэкстензия на поясницу"),
+    exercise("leg-press", "Жим ногами", 3, "8–12"),
+    exercise("romanian-deadlift", "Румынская тяга", 3, "8–12"),
+    exercise("leg-curl", "Сгибание ног лёжа", 3, "10–15"),
+    exercise("leg-extension", "Разгибание ног", 3, "12–15"),
+    exercise("calf-raise", "Подъём на икры стоя", 3, "10–15"),
+    exercise("decline-crunch", "Пресс на наклонной скамье", 3, "12–15"),
   ],
 }
 
@@ -113,7 +106,7 @@ export function maxSets(exercise: Exercise): number {
   return Math.max(exercise.sets, ...(exercise.setOptions ?? []))
 }
 
-/** Total sets of a workout at the plan's default set counts (21 each). */
+/** Total sets of a workout at the plan's default set counts (18 each). */
 export function plannedTotalSets(workout: Workout): number {
   return workout.exercises.reduce((total, exercise) => total + exercise.sets, 0)
 }

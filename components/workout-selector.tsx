@@ -15,18 +15,20 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { WORKOUTS, WORKOUT_IDS, isWorkoutId, type WorkoutId } from "@/lib/workout-plan"
 
-/** Shown before a switch, because switching throws the current session away. */
+/** Shown before switching away from a workout in progress, which throws it away. */
 export const SWITCH_WARNING =
   "При смене тренировки текущий прогресс, изменённые веса и повторения, таймер и настройки будут сброшены. Продолжить?"
 
 interface WorkoutSelectorProps {
   /** The running built-in, or null while a saved (user) workout is running. */
   selected: WorkoutId | null
-  /** Called only after the user confirms the switch. */
+  /** Whether a workout is in progress, so that switching must be confirmed first. */
+  confirm: boolean
+  /** Called at once when nothing is in progress, otherwise after the user confirms. */
   onSelect: (workoutId: WorkoutId) => void
 }
 
-export function WorkoutSelector({ selected, onSelect }: WorkoutSelectorProps) {
+export function WorkoutSelector({ selected, confirm, onSelect }: WorkoutSelectorProps) {
   // Which workout is waiting for confirmation. Nothing else is held here, so
   // the selection the user sees stays the one that is actually running.
   const [pending, setPending] = useState<WorkoutId | null>(null)
@@ -35,7 +37,8 @@ export function WorkoutSelector({ selected, onSelect }: WorkoutSelectorProps) {
     // Radix clears the value when the pressed item was already on; treat that —
     // and anything that is not one of the three plans — as "no change".
     if (!isWorkoutId(value) || value === selected) return
-    setPending(value)
+    if (confirm) setPending(value)
+    else onSelect(value)
   }
 
   return (

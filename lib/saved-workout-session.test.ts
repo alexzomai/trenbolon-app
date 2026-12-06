@@ -145,10 +145,10 @@ describe("saved workout session storage", () => {
     expect(loadState(T0)?.snapshot?.exercises).toEqual(savedWorkout().exercises)
   })
 
-  it("stays at schema version 3 and omits the snapshot for built-ins", () => {
+  it("uses the current schema version and omits the snapshot for built-ins", () => {
     const raw = JSON.parse(serializeState(createInitialState("legs")))
     expect(raw.version).toBe(SCHEMA_VERSION)
-    expect(SCHEMA_VERSION).toBe(3)
+    expect(SCHEMA_VERSION).toBe(4)
     expect("snapshot" in raw).toBe(false)
     expect(parseState(JSON.stringify(raw), T0)?.workoutId).toBe("legs")
   })

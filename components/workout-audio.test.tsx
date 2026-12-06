@@ -152,6 +152,7 @@ describe("media + workout integration", () => {
     expect(Media.instances[2].pause).toHaveBeenCalledOnce()
     mark(2); await settle()
     fireEvent.click(screen.getByRole("button", { name: "Начать заново" }))
+    fireEvent.click(screen.getByRole("button", { name: "Сбросить" }))
     expect(Media.instances[3].pause).toHaveBeenCalledOnce()
     mark(); await settle(); view.unmount()
     expect(Media.instances[4].pause).toHaveBeenCalledOnce()

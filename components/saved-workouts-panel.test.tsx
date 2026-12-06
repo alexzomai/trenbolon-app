@@ -220,7 +220,7 @@ describe("create, edit, reload, launch", () => {
     render(<WorkoutTracker />)
     openLibrary()
     click("Копия встроенной: Грудь")
-    expect(within(dialog()).getByLabelText("Заголовок тренировки")).toHaveValue("Грудь")
+    expect(within(dialog()).getByLabelText("Заголовок тренировки")).toHaveValue("Грудь, плечи, трицепс")
     expect(within(dialog()).getByLabelText("Название упражнения 1")).toHaveValue("Жим лёжа")
     type("Название упражнения 1", "Свой жим")
     click("Сохранить", dialog())
@@ -228,8 +228,10 @@ describe("create, edit, reload, launch", () => {
     expect(catalog()[0].exercises[0].id).not.toBe("bench-press")
 
     fireEvent.click(within(dialog()).getByRole("button", { name: "Закрыть" }))
+    // The built-in itself is untouched by the copy, and still selectable.
     fireEvent.click(screen.getByRole("radio", { name: "Грудь" }))
-    expect(within(alertDialog()).getByText(/Сменить тренировку на Грудь/)).toBeInTheDocument()
+    expect(screen.getByRole("radio", { name: "Грудь" })).toHaveAttribute("aria-checked", "true")
+    expect(screen.getByText("Жим лёжа")).toBeInTheDocument()
   })
 
   it("copies the current workout with edited values and a saved one independently", () => {
@@ -239,7 +241,7 @@ describe("create, edit, reload, launch", () => {
     openLibrary()
     click("Копия текущей тренировки")
     expect(within(dialog()).getByLabelText("Название упражнения 1")).toHaveValue(
-      "Тяга верхнего блока широким хватом"
+      "Подтягивания или тяга верхнего блока"
     )
     expect(within(dialog()).getByLabelText("Повторения 1")).toHaveValue("99")
     click("Отмена", dialog())
@@ -401,6 +403,19 @@ describe("delete", () => {
 })
 
 describe("launching", () => {
+  it("launches without a warning when no workout is in progress", () => {
+    seed()
+    render(<WorkoutTracker />)
+    // Edits alone are not progress: nothing is marked and no timer runs.
+    fireEvent.change(screen.getAllByLabelText(/Количество повторений/)[0], { target: { value: "99" } })
+
+    openLibrary()
+    click("Запустить Сохранённая", dialog())
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: /Сохранённая/ })).toBeInTheDocument()
+  })
+
   it("confirms before replacing progress, then resets and silences the alarm", () => {
     seed()
     render(<WorkoutTracker />)
@@ -411,7 +426,7 @@ describe("launching", () => {
     click("Запустить Сохранённая", dialog())
     expect(within(alertDialog()).getByText(/прогресс.*будут сброшены/)).toBeInTheDocument()
     click("Отмена", alertDialog())
-    expect(screen.getByText("1 / 21")).toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
 
     click("Запустить Сохранённая", dialog())
     click("Запустить", alertDialog())

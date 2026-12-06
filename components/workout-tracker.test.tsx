@@ -11,7 +11,7 @@ import {
   STOP_ALARM_LABEL,
   TIMER_SWITCH_LABEL,
 } from "./rest-timer"
-import { WORKOUT_CLOCK_LABEL } from "./workout-session"
+import { RESET_WARNING, WORKOUT_CLOCK_LABEL } from "./workout-session"
 import { SWITCH_WARNING } from "./workout-selector"
 import { startAlarm, stopAlarm, unlockAudio } from "@/lib/beep"
 import { getWorkout, type WorkoutId } from "@/lib/workout-plan"
@@ -40,6 +40,13 @@ const T0 = 1_700_000_000_000
 const PULL = getWorkout("pull")
 
 /** The "Подход N" button of the Nth exercise card (both 1-based). */
+/** Press «Начать заново», confirming the warning a workout in progress raises. */
+function resetWorkout() {
+  fireEvent.click(screen.getByRole("button", { name: "Начать заново" }))
+  const dialog = screen.queryByRole("alertdialog")
+  if (dialog) fireEvent.click(within(dialog).getByRole("button", { name: "Сбросить" }))
+}
+
 function setButton(exerciseIndex: number, setNumber: number): HTMLElement {
   const items = screen.getAllByRole("listitem")
   return within(items[exerciseIndex - 1]).getByRole("button", {
@@ -89,13 +96,12 @@ function requestSwitch(name: string) {
   fireEvent.click(workoutChoice(name))
 }
 
-/** Switch workout the way a user does: pick it, then confirm. */
+/** Switch workout the way a user does: pick it, confirming if a warning appears. */
 function switchTo(name: string) {
   requestSwitch(name)
+  const dialog = screen.queryByRole("alertdialog")
   // Scoped to the dialog: "Продолжить" is also the timer's resume label.
-  fireEvent.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", { name: "Продолжить" })
-  )
+  if (dialog) fireEvent.click(within(dialog).getByRole("button", { name: "Продолжить" }))
 }
 
 /** Open the ⓘ panel and return its dialog element. */
@@ -145,7 +151,7 @@ afterEach(() => {
 })
 
 describe("rendering the plan", () => {
-  it("shows the Pull day by default with all 21 set buttons", () => {
+  it("shows the Pull day by default with all 18 set buttons", () => {
     render(<WorkoutTracker />)
 
     expect(
@@ -158,8 +164,8 @@ describe("rendering the plan", () => {
       ).toBeInTheDocument()
     }
 
-    expect(screen.getAllByRole("button", { name: /подход \d:/i })).toHaveLength(21)
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: /подход \d:/i })).toHaveLength(18)
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
     expect(screen.getByText("0%")).toBeInTheDocument()
   })
 
@@ -177,27 +183,30 @@ describe("rendering the plan", () => {
 
     for (const card of screen.getAllByRole("listitem")) {
       expect(within(card).getAllByRole("button", { name: /подход \d:/i })).toHaveLength(3)
-      expect(within(card).getByText("3 × 12–15")).toBeInTheDocument()
+      expect(within(card).getByText(/^3 × \d+–\d+$/)).toBeInTheDocument()
     }
   })
 
   it("shows the alternatives the plan names, in the card title itself", () => {
     render(<WorkoutTracker />)
     expect(
-      screen.getByText("Тяга в наклоне / нижний блок узким хватом")
+      screen.getByText("Подтягивания или тяга верхнего блока")
     ).toBeInTheDocument()
 
     switchTo("Ноги")
-    expect(screen.getByText("Жим ногами или Смит-приседания")).toBeInTheDocument()
+    expect(screen.getByText("Жим ногами")).toBeInTheDocument()
   })
 
   it("seeds the editable weight and reps fields from the plan", () => {
     render(<WorkoutTracker />)
 
-    for (const name of ["Тяга верхнего блока широким хватом", "Бицепс стоя"]) {
+    for (const [name, reps] of [
+      ["Подтягивания или тяга верхнего блока", "6–10"],
+      ["Бицепс стоя", "10–12"],
+    ]) {
       expect(screen.getByLabelText(new RegExp(`Вес в кг, ${name}`))).toHaveValue("")
       expect(screen.getByLabelText(new RegExp(`Количество повторений, ${name}`))).toHaveValue(
-        "12–15"
+        reps
       )
     }
   })
@@ -228,9 +237,9 @@ describe("rendering the plan", () => {
 
     expect(screen.getByLabelText(/Вес в кг, Пресс на наклонной скамье/)).toHaveValue("")
     expect(
-      screen.getByLabelText(/Количество повторений, Сгибание шеи лёжа на спине с блином/)
-    ).toHaveValue("12–15")
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+      screen.getByLabelText(/Количество повторений, Румынская тяга/)
+    ).toHaveValue("8–12")
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
   })
 
   it("starts idle at 01:30 and does not auto-start the timer on mount", () => {
@@ -267,13 +276,13 @@ describe("switching workout", () => {
     // Still the Pull day, untouched, while the question is open. The page
     // behind a modal is aria-hidden, so these are text rather than role queries.
     expect(screen.getAllByText(/Спина/).length).toBeGreaterThan(0)
-    expect(screen.getByText("1 / 21")).toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
   })
 
   it("cancelling keeps the workout, the progress and the running timer", () => {
     render(<WorkoutTracker />)
     markSet(1, 1)
-    fireEvent.change(screen.getByLabelText(/Вес в кг, Шраги/), { target: { value: "30" } })
+    fireEvent.change(screen.getByLabelText(/Вес в кг, Бицепс стоя/), { target: { value: "30" } })
     act(() => {
       vi.advanceTimersByTime(20_000)
     })
@@ -287,11 +296,34 @@ describe("switching workout", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Спина/ })).toBeInTheDocument()
     expect(workoutChoice("Спина")).toHaveAttribute("aria-checked", "true")
     expect(workoutChoice("Грудь")).toHaveAttribute("aria-checked", "false")
-    expect(screen.getByText("1 / 21")).toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
     expect(setButton(1, 1)).toHaveAttribute("aria-pressed", "true")
-    expect(screen.getByLabelText(/Вес в кг, Шраги/)).toHaveValue("30")
+    expect(screen.getByLabelText(/Вес в кг, Бицепс стоя/)).toHaveValue("30")
     expect(screen.getByText("Идёт отдых")).toBeInTheDocument()
     expect(timerDisplay()).toHaveTextContent("01:10")
+  })
+
+  it("switches without a warning when no workout is in progress", () => {
+    render(<WorkoutTracker />)
+    // Edits alone are not progress: nothing is marked and no timer runs.
+    fireEvent.change(screen.getByLabelText(/Вес в кг, Бицепс стоя/), { target: { value: "30" } })
+
+    requestSwitch("Грудь")
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+    expect(workoutChoice("Грудь")).toHaveAttribute("aria-checked", "true")
+    expect(screen.getByRole("heading", { level: 1, name: /Грудь/ })).toBeInTheDocument()
+  })
+
+  it("still warns once every set is unmarked, while the workout clock runs", () => {
+    render(<WorkoutTracker />)
+    markSet(1, 1)
+    markSet(1, 1)
+
+    requestSwitch("Грудь")
+
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
+    expect(screen.queryByText("Жим лёжа")).not.toBeInTheDocument()
   })
 
   it("dismissing with Escape also keeps everything", () => {
@@ -302,14 +334,14 @@ describe("switching workout", () => {
     fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" })
 
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
-    expect(screen.getByText("1 / 21")).toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
     expect(workoutChoice("Спина")).toHaveAttribute("aria-checked", "true")
   })
 
   it("confirming starts the chosen workout from fresh defaults", () => {
     render(<WorkoutTracker />)
     markSet(1, 1)
-    fireEvent.change(screen.getByLabelText(/Вес в кг, Шраги/), { target: { value: "30" } })
+    fireEvent.change(screen.getByLabelText(/Вес в кг, Бицепс стоя/), { target: { value: "30" } })
     fireEvent.click(screen.getByRole("button", { name: "120 с" }))
     fireEvent.click(screen.getByLabelText("Звуковой сигнал в конце отдыха"))
 
@@ -320,7 +352,7 @@ describe("switching workout", () => {
     expect(workoutChoice("Грудь")).toHaveAttribute("aria-checked", "true")
 
     // Marks, edits, preset and sound are all back to this workout's defaults.
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
     expect(screen.getByText("0%")).toBeInTheDocument()
     expect(setButton(1, 1)).toHaveAttribute("aria-pressed", "false")
     expect(screen.getByLabelText(/Вес в кг, Жим лёжа/)).toHaveValue("")
@@ -329,7 +361,7 @@ describe("switching workout", () => {
       "aria-checked",
       "true"
     )
-    expect(screen.getAllByRole("button", { name: /подход \d:/i })).toHaveLength(21)
+    expect(screen.getAllByRole("button", { name: /подход \d:/i })).toHaveLength(18)
   })
 
   it("stops a running rest, and never starts one, on the switch", () => {
@@ -374,7 +406,7 @@ describe("switching workout", () => {
     switchTo("Грудь")
     switchTo("Спина")
 
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
     expect(setButton(1, 1)).toHaveAttribute("aria-pressed", "false")
   })
 
@@ -385,7 +417,7 @@ describe("switching workout", () => {
     fireEvent.click(workoutChoice("Спина"))
 
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
-    expect(screen.getByText("1 / 21")).toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
     expect(workoutChoice("Спина")).toHaveAttribute("aria-checked", "true")
   })
 
@@ -400,7 +432,7 @@ describe("switching workout", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: /Ноги/ })).toBeInTheDocument()
     expect(workoutChoice("Ноги")).toHaveAttribute("aria-checked", "true")
-    expect(screen.getByText("1 / 21")).toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
     expect(setButton(1, 2)).toHaveAttribute("aria-pressed", "true")
   })
 
@@ -442,7 +474,7 @@ describe("information dialog", () => {
     const dialog = screen.getByRole("dialog")
 
     expect(within(dialog).getByText("Информация о тренировке")).toBeInTheDocument()
-    expect(within(dialog).getByText("Тренировка: Спина")).toBeInTheDocument()
+    expect(within(dialog).getByText("Тренировка: Спина, бицепс")).toBeInTheDocument()
     expect(within(dialog).getByText(/Отмечай каждый выполненный подход/)).toBeInTheDocument()
     expect(within(dialog).getByText(/Таймер запускается автоматически/)).toBeInTheDocument()
     expect(within(dialog).getByText(/Данные хранятся только в этом браузере/)).toBeInTheDocument()
@@ -468,7 +500,7 @@ describe("information dialog", () => {
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
-    expect(screen.getByText("1 / 21")).toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
     expect(setButton(1, 1)).toHaveAttribute("aria-pressed", "true")
     expect(screen.getByText("Идёт отдых")).toBeInTheDocument()
     expect(timerDisplay()).toHaveTextContent("01:10")
@@ -483,7 +515,7 @@ describe("information dialog", () => {
     fireEvent.keyDown(dialog, { key: "Escape" })
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-    expect(screen.getByText("1 / 21")).toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
     expect(screen.getByText("Идёт отдых")).toBeInTheDocument()
   })
 
@@ -492,7 +524,7 @@ describe("information dialog", () => {
     switchTo("Ноги")
 
     const dialog = openInfo()
-    expect(within(dialog).getByText("Тренировка: Ноги")).toBeInTheDocument()
+    expect(within(dialog).getByText("Тренировка: Ноги, пресс")).toBeInTheDocument()
     expect(within(dialog).queryByText(/Спина/)).not.toBeInTheDocument()
   })
 })
@@ -507,8 +539,8 @@ describe("marking sets", () => {
     markSet(1, 1)
 
     expect(setButton(1, 1)).toHaveAttribute("aria-pressed", "true")
-    expect(screen.getByText("1 / 21")).toBeInTheDocument()
-    expect(screen.getByText("5%")).toBeInTheDocument() // 1/21 = 4.76…
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
+    expect(screen.getByText("6%")).toBeInTheDocument() // 1/18 = 5.56…
     expect(within(screen.getAllByRole("listitem")[0]).getByText("1/3")).toBeInTheDocument()
   })
 
@@ -563,9 +595,9 @@ describe("marking sets", () => {
       }
     }
 
-    expect(screen.getByText("21 / 21")).toBeInTheDocument()
+    expect(screen.getByText("18 / 18")).toBeInTheDocument()
     expect(screen.getByText("100%")).toBeInTheDocument()
-    expect(screen.getByText(/Тренировка завершена — отмечены все 21 подходов/)).toBeInTheDocument()
+    expect(screen.getByText(/Тренировка завершена — отмечены все 18 подходов/)).toBeInTheDocument()
     expect(screen.getByText("Готов к старту")).toBeInTheDocument()
     expect(timerDisplay()).toHaveTextContent("01:30")
   })
@@ -766,7 +798,7 @@ describe("alarm stop button", () => {
       "unticking the sound checkbox",
       () => fireEvent.click(screen.getByLabelText("Звуковой сигнал в конце отдыха")),
     ],
-    ["resetting", () => fireEvent.click(screen.getByRole("button", { name: "Начать заново" }))],
+    ["resetting", () => resetWorkout()],
     ["switching workout", () => switchTo("Грудь")],
   ])("%s cancels the alarm", (_label, act_) => {
     render(<WorkoutTracker />)
@@ -822,7 +854,7 @@ describe("editing weight and reps", () => {
   it("accepts textual reps such as «до отказа»", () => {
     render(<WorkoutTracker />)
 
-    const reps = screen.getByLabelText(/Количество повторений, Шраги/)
+    const reps = screen.getByLabelText(/Количество повторений, Бицепс стоя/)
     fireEvent.change(reps, { target: { value: "до отказа" } })
     expect(within(screen.getAllByRole("listitem")[4]).getByText("3 × до отказа")).toBeInTheDocument()
   })
@@ -849,28 +881,28 @@ describe("persistence", () => {
 
     switchTo("Грудь")
     markSet(1, 1)
-    markSet(7, 3)
+    markSet(6, 3)
     fireEvent.change(screen.getByLabelText(/Вес в кг, Жим на наклонной/), {
       target: { value: "20–25" },
     })
-    fireEvent.change(screen.getByLabelText(/Количество повторений, Бабочка/), {
+    fireEvent.change(screen.getByLabelText(/Количество повторений, «Бабочка»/), {
       target: { value: "8" },
     })
     fireEvent.click(screen.getByRole("button", { name: "120 с" }))
     fireEvent.click(screen.getByLabelText("Звуковой сигнал в конце отдыха"))
     fireEvent.click(screen.getByRole("button", { name: "Пропустить" }))
 
-    expect(readStorage()?.version).toBe(3)
+    expect(readStorage()?.version).toBe(4)
     first.unmount()
 
     render(<WorkoutTracker />)
 
     expect(workoutChoice("Грудь")).toHaveAttribute("aria-checked", "true")
     expect(setButton(1, 1)).toHaveAttribute("aria-pressed", "true")
-    expect(setButton(7, 3)).toHaveAttribute("aria-pressed", "true")
-    expect(screen.getByText("2 / 21")).toBeInTheDocument()
+    expect(setButton(6, 3)).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByText("2 / 18")).toBeInTheDocument()
     expect(screen.getByLabelText(/Вес в кг, Жим на наклонной/)).toHaveValue("20–25")
-    expect(screen.getByLabelText(/Количество повторений, Бабочка/)).toHaveValue("8")
+    expect(screen.getByLabelText(/Количество повторений, «Бабочка»/)).toHaveValue("8")
     expect(screen.getByRole("button", { name: "120 с" })).toHaveAttribute("aria-pressed", "true")
     expect(screen.getByLabelText("Звуковой сигнал в конце отдыха")).toHaveAttribute(
       "aria-checked",
@@ -930,7 +962,7 @@ describe("persistence", () => {
 
     render(<WorkoutTracker />)
 
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
     expect(workoutChoice("Спина")).toHaveAttribute("aria-checked", "true")
     expect(setButton(1, 1)).toHaveAttribute("aria-pressed", "false")
     expect(screen.getByText("Готов к старту")).toBeInTheDocument()
@@ -942,7 +974,7 @@ describe("persistence", () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(record))
 
     render(<WorkoutTracker />)
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
     expect(workoutChoice("Спина")).toHaveAttribute("aria-checked", "true")
   })
 
@@ -981,7 +1013,7 @@ describe("persistence", () => {
     render(<WorkoutTracker />)
 
     expect(screen.getByRole("heading", { level: 1, name: /Спина/ })).toBeInTheDocument()
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
     expect(screen.getByText("Готов к старту")).toBeInTheDocument()
     expect(screen.getByLabelText("Звуковой сигнал в конце отдыха")).toHaveAttribute(
       "aria-checked",
@@ -997,7 +1029,7 @@ describe("persistence", () => {
     render(<WorkoutTracker />)
     markSet(1, 1)
 
-    expect(screen.getByText("1 / 21")).toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
     expect(screen.getByText(/Браузер запретил локальное хранилище/)).toBeInTheDocument()
   })
 })
@@ -1016,9 +1048,9 @@ describe("reset", () => {
     fireEvent.click(screen.getByLabelText("Звуковой сигнал в конце отдыха"))
     expect(readStorage()).not.toBeNull()
 
-    fireEvent.click(screen.getByRole("button", { name: /Начать заново/ }))
+    resetWorkout()
 
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
     expect(screen.getByText("0%")).toBeInTheDocument()
     expect(setButton(1, 1)).toHaveAttribute("aria-pressed", "false")
     expect(screen.getByLabelText(/Вес в кг, Горизонтальная тяга/)).toHaveValue("")
@@ -1031,16 +1063,76 @@ describe("reset", () => {
     expect(readStorage()).toBeNull()
   })
 
-  it("keeps the current workout and asks nothing", () => {
+  it("asks before resetting, and cancelling keeps everything", () => {
+    render(<WorkoutTracker />)
+    markSet(1, 1)
+    fireEvent.change(screen.getByLabelText(/Вес в кг, Горизонтальная тяга/), {
+      target: { value: "99" },
+    })
+    const saved = window.localStorage.getItem(STORAGE_KEY)
+
+    fireEvent.click(screen.getByRole("button", { name: "Начать заново" }))
+    const dialog = screen.getByRole("alertdialog")
+    expect(within(dialog).getByText("Начать заново?")).toBeInTheDocument()
+    expect(within(dialog).getByText(RESET_WARNING)).toBeInTheDocument()
+    // Nothing is touched until the warning is confirmed.
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Отмена" }))
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
+    expect(setButton(1, 1)).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByLabelText(/Вес в кг, Горизонтальная тяга/)).toHaveValue("99")
+    expect(screen.getByText("Идёт отдых")).toBeInTheDocument()
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(saved)
+  })
+
+  it("dismissing the warning with Escape keeps everything too", () => {
+    render(<WorkoutTracker />)
+    markSet(1, 1)
+
+    fireEvent.click(screen.getByRole("button", { name: "Начать заново" }))
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" })
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
+  })
+
+  it("resets without a warning when no workout is in progress", () => {
+    render(<WorkoutTracker />)
+    // Edits alone are not progress: nothing is marked and no timer runs.
+    fireEvent.change(screen.getByLabelText(/Вес в кг, Горизонтальная тяга/), {
+      target: { value: "99" },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Начать заново" }))
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/Вес в кг, Горизонтальная тяга/)).toHaveValue("")
+  })
+
+  it("still warns once every set is unmarked, while the workout clock runs", () => {
+    render(<WorkoutTracker />)
+    markSet(1, 1)
+    markSet(1, 1)
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Начать заново" }))
+
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
+  })
+
+  it("keeps the current workout once confirmed", () => {
     render(<WorkoutTracker />)
     switchTo("Грудь")
     markSet(1, 1)
 
-    fireEvent.click(screen.getByRole("button", { name: /Начать заново/ }))
+    resetWorkout()
 
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1, name: /Грудь/ })).toBeInTheDocument()
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
     // The selection itself is still worth remembering.
     expect(readStorage()?.workoutId).toBe("push")
   })
@@ -1048,11 +1140,11 @@ describe("reset", () => {
   it("leaves a fresh workout after a reload", () => {
     const first = render(<WorkoutTracker />)
     markSet(1, 1)
-    fireEvent.click(screen.getByRole("button", { name: /Начать заново/ }))
+    resetWorkout()
     first.unmount()
 
     render(<WorkoutTracker />)
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
   })
 })
 
@@ -1076,8 +1168,8 @@ describe("copying results", () => {
     expect(writeText).toHaveBeenCalledTimes(1)
     const text = writeText.mock.calls[0][0] as string
     expect(text).toContain("Грудь")
-    expect(text).toContain("1. Жим лёжа — 3 × 12–15 повт., вес 15 кг — выполнено 1/3")
-    expect(text).toContain("Итого: 1 / 21 подходов (5%)")
+    expect(text).toContain("1. Жим лёжа — 3 × 6–10 повт., вес 15 кг — выполнено 1/3")
+    expect(text).toContain("Итого: 1 / 18 подходов (6%)")
     expect(text).not.toContain("Тяга верхнего блока")
     expect(screen.getByText(/Результаты скопированы/)).toBeInTheDocument()
   })
@@ -1096,8 +1188,8 @@ describe("copying results", () => {
 
     const text = writeText.mock.calls[0][0] as string
     expect(text).toContain("Спина")
-    expect(text).toContain("7. Гиперэкстензия на поясницу — 3 × 12–15 повт., вес не указан")
-    expect(text).toContain("Итого: 0 / 21 подходов (0%)")
+    expect(text).toContain("6. Гиперэкстензия — 3 × 12–15 повт., вес не указан")
+    expect(text).toContain("Итого: 0 / 18 подходов (0%)")
   })
 
   it("reports an honest error when the clipboard refuses", async () => {
@@ -1175,7 +1267,7 @@ describe("the rest timer switch", () => {
     markSet(1, 2)
     markSet(1, 3) // completes the exercise: not even the long rest starts
 
-    expect(screen.getByText("3 / 21")).toBeInTheDocument()
+    expect(screen.getByText("3 / 18")).toBeInTheDocument()
     expect(screen.getByText(TIMER_DISABLED_LABEL)).toBeInTheDocument()
     expect(timerDisplay()).toHaveTextContent("01:30")
 
@@ -1393,7 +1485,7 @@ describe("the overall workout clock", () => {
     expect(screen.getByText(WORKOUT_CLOCK_LABEL)).toBeInTheDocument()
     expect(workoutClock()).toHaveTextContent("00:00:00")
 
-    fireEvent.change(screen.getByLabelText(/Вес в кг, Шраги/), { target: { value: "30" } })
+    fireEvent.change(screen.getByLabelText(/Вес в кг, Бицепс стоя/), { target: { value: "30" } })
     fireEvent.click(screen.getByRole("button", { name: "120 с" }))
     act(() => {
       vi.advanceTimersByTime(5 * 60_000)
@@ -1408,7 +1500,7 @@ describe("the overall workout clock", () => {
       vi.advanceTimersByTime(65_000)
     })
 
-    const count = screen.getByText("1 / 21")
+    const count = screen.getByText("1 / 18")
     const clock = workoutClock()
     // Neither value may wrap at 360/390px, so both carry nowrap…
     expect(count.className).toContain("whitespace-nowrap")
@@ -1419,7 +1511,7 @@ describe("the overall workout clock", () => {
     expect(summary).toBe(clock.parentElement!.parentElement!)
     expect(summary.className).toContain("grid-cols-2")
     // The percent stays visible next to the compact label.
-    expect(count.parentElement).toHaveTextContent("подходов · 5%")
+    expect(count.parentElement).toHaveTextContent("подходов · 6%")
   })
 
   it("starts on the first marked set and keeps counting through rests and pauses", () => {
@@ -1472,7 +1564,7 @@ describe("the overall workout clock", () => {
       }
     }
 
-    expect(screen.getByText("21 / 21")).toBeInTheDocument()
+    expect(screen.getByText("18 / 18")).toBeInTheDocument()
     expect(workoutClock()).toHaveTextContent("00:01:00")
     act(() => {
       vi.advanceTimersByTime(10 * 60_000)
@@ -1480,14 +1572,14 @@ describe("the overall workout clock", () => {
     expect(workoutClock()).toHaveTextContent("00:01:00")
 
     // Undo the final set: the clock continues from the original start.
-    markSet(7, 3)
+    markSet(6, 3)
     act(() => {
       vi.advanceTimersByTime(30_000)
     })
     expect(workoutClock()).toHaveTextContent("00:11:30")
 
-    markSet(7, 3)
-    expect(screen.getByText("21 / 21")).toBeInTheDocument()
+    markSet(6, 3)
+    expect(screen.getByText("18 / 18")).toBeInTheDocument()
     act(() => {
       vi.advanceTimersByTime(5 * 60_000)
     })
@@ -1502,7 +1594,7 @@ describe("the overall workout clock", () => {
     })
     markSet(1, 1)
 
-    expect(screen.getByText("0 / 21")).toBeInTheDocument()
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
     act(() => {
       vi.advanceTimersByTime(15_000)
     })
@@ -1533,7 +1625,7 @@ describe("the overall workout clock", () => {
     })
     expect(workoutClock()).toHaveTextContent("00:01:00")
 
-    fireEvent.click(screen.getByRole("button", { name: /Начать заново/ }))
+    resetWorkout()
     expect(workoutClock()).toHaveTextContent("00:00:00")
 
     markSet(1, 1)

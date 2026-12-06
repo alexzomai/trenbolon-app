@@ -40,25 +40,26 @@ import {
 export const STORAGE_KEY = "ui-workout:state"
 
 /**
- * 3 — the current plan: three days of seven exercises, 3×12–15, no weights.
+ * 4 — the current plan: three days of six exercises, three sets each, with
+ * per-exercise rep ranges and no weights.
  *
  * Version 1 held the single hard-coded chest/shoulders plan with no workout id;
- * version 2 the previous three-day plan, whose saved weights and rep ranges
- * would otherwise outlive it. There are no migrations: switching workouts
- * already discards the session by design, so an older record is simply ignored
- * like any other incompatible one.
+ * version 2 an earlier three-day plan; version 3 the seven-exercise 3×12–15
+ * plan. Saved rep ranges and set marks would otherwise outlive the plan they
+ * were written for. There are no migrations: switching workouts already
+ * discards the session by design, so an older record is simply ignored like
+ * any other incompatible one.
  *
- * The rest settings and the workout clock were added to version 3 rather than
- * bumping it: they are *optional* on read, so a record written before they
- * existed still restores its workout, marks, edits and running rest, and only
- * the new fields fall back to their defaults.
+ * The rest settings and the workout clock are *optional* on read: a record
+ * without them still restores its workout, marks, edits and running rest, and
+ * only those fields fall back to their defaults.
  */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 interface PersistedState {
   version: number
   workoutId: WorkoutId | SavedWorkout["id"]
-  /** Only for saved-workout sessions; built-in records omit it (still version 3). */
+  /** Only for saved-workout sessions; built-in records omit it. */
   snapshot?: SavedWorkout
   completed: Record<string, boolean[]>
   weights: Record<string, string>

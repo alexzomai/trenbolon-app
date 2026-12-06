@@ -39,7 +39,7 @@ import {
 } from "@/lib/workout-editor"
 import { WORKOUTS, WORKOUT_IDS } from "@/lib/workout-plan"
 import {
-  isPristine,
+  isInProgress,
   restSecondsFor,
   setsFor,
   workoutOf,
@@ -184,7 +184,7 @@ export function SavedWorkoutsPanel({ state, onStart }: SavedWorkoutsPanelProps) 
   }
 
   const requestStart = (workout: SavedWorkout) => {
-    if (isPristine(state)) startConfirmed(workout)
+    if (!isInProgress(state)) startConfirmed(workout)
     else setPendingStart(workout)
   }
 
