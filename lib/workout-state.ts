@@ -591,6 +591,16 @@ export function workoutReducer(state: WorkoutState, action: WorkoutAction): Work
 }
 
 /**
+ * True once a workout is actually under way: a set is marked, a rest is
+ * running, paused or just finished, or the workout clock is ticking. Edited
+ * weights, reps and settings alone are not progress. The UI warns before a
+ * reset or a switch only in this case.
+ */
+export function isInProgress(state: WorkoutState): boolean {
+  return countCompleted(state) > 0 || state.timer.status !== "idle" || isClockRunning(state)
+}
+
+/**
  * True when nothing worth remembering has happened yet: the default workout, no
  * marks, untouched weights/reps/set counts, default sound preference and an idle
  * timer on the default preset. The UI uses this to drop the saved record instead

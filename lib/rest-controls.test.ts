@@ -100,18 +100,18 @@ describe("the rest timer switch", () => {
       enabled: false,
     })
 
-    state = toggle(state, "bench-press", 0)
+    state = toggle(state, "pec-deck", 0)
     expect(state.timer.status).toBe("idle")
     expect(state.beepAt).toBeNull()
     // Completing an exercise does not start the between-exercise rest either.
-    state = toggle(state, "bench-press", 1, T0 + 1_000)
-    state = toggle(state, "bench-press", 2, T0 + 2_000)
+    state = toggle(state, "pec-deck", 1, T0 + 1_000)
+    state = toggle(state, "pec-deck", 2, T0 + 2_000)
     expect(state.timer.status).toBe("idle")
     expect(state.beepAt).toBeNull()
     // A tick cannot resurrect a countdown that never started.
     expect(workoutReducer(state, { type: "tick", now: T0 + 600_000 })).toBe(state)
     // The marks themselves are perfectly normal.
-    expect(state.completed["bench-press"]).toEqual([true, true, true])
+    expect(state.completed["pec-deck"]).toEqual([true, true, true])
   })
 
   it("stays idle when switched back on, until the next new set", () => {
@@ -279,13 +279,13 @@ describe("the between-exercise rest", () => {
   it("runs only when the exercise's last uncompleted set is marked", () => {
     let state = createInitialState("push")
 
-    state = toggle(state, "bench-press", 0)
+    state = toggle(state, "pec-deck", 0)
     expect(state.timer).toMatchObject({ kind: "set", durationSeconds: 90 })
 
-    state = toggle(state, "bench-press", 1, T0 + 1_000)
+    state = toggle(state, "pec-deck", 1, T0 + 1_000)
     expect(state.timer).toMatchObject({ kind: "set", durationSeconds: 90 })
 
-    state = toggle(state, "bench-press", 2, T0 + 2_000)
+    state = toggle(state, "pec-deck", 2, T0 + 2_000)
     expect(state.timer).toMatchObject({
       status: "running",
       kind: "exercise",
@@ -294,17 +294,17 @@ describe("the between-exercise rest", () => {
     })
 
     // The next exercise's first set is an ordinary between-set rest again.
-    state = toggle(state, "incline-press", 0, T0 + 3_000)
+    state = toggle(state, "triceps-extension", 0, T0 + 3_000)
     expect(state.timer).toMatchObject({ kind: "set", durationSeconds: 90 })
   })
 
   it("follows out-of-order marks: what counts is that nothing is left", () => {
     let state = createInitialState("push")
-    state = toggle(state, "bench-press", 2)
+    state = toggle(state, "pec-deck", 2)
     expect(state.timer.kind).toBe("set")
-    state = toggle(state, "bench-press", 0, T0 + 1_000)
+    state = toggle(state, "pec-deck", 0, T0 + 1_000)
     expect(state.timer.kind).toBe("set")
-    state = toggle(state, "bench-press", 1, T0 + 2_000)
+    state = toggle(state, "pec-deck", 1, T0 + 2_000)
     expect(state.timer.kind).toBe("exercise")
   })
 
@@ -321,14 +321,14 @@ describe("the between-exercise rest", () => {
     let state = createInitialState("push")
     for (const exercise of PUSH.exercises) {
       for (let index = 0; index < exercise.sets; index += 1) {
-        if (exercise.id === "pull-ups" && index === 2) continue
+        if (exercise.id === "triceps-extension" && index === 2) continue
         state = toggle(state, exercise.id, index)
       }
     }
     // One set short of the workout, so an ordinary between-set rest is running.
     expect(state.timer).toMatchObject({ status: "running", kind: "set" })
 
-    state = toggle(state, "pull-ups", 2, T0 + 1_000)
+    state = toggle(state, "triceps-extension", 2, T0 + 1_000)
     expect(isWorkoutComplete(state)).toBe(true)
     expect(state.timer).toMatchObject({ status: "idle", deadline: null, kind: "set" })
   })
@@ -486,12 +486,12 @@ describe("the overall workout clock", () => {
     let state = markAll(createInitialState("push"), T0)
     expect(state.clock.finishedAt).toBe(T0)
 
-    state = toggle(state, "pull-ups", 2, T0 + 60_000)
+    state = toggle(state, "triceps-extension", 2, T0 + 60_000)
     expect(isWorkoutComplete(state)).toBe(false)
     expect(state.clock).toEqual({ startedAt: T0, finishedAt: null })
     expect(elapsedMs(state, T0 + 120_000)).toBe(120_000)
 
-    state = toggle(state, "pull-ups", 2, T0 + 180_000)
+    state = toggle(state, "triceps-extension", 2, T0 + 180_000)
     expect(isWorkoutComplete(state)).toBe(true)
     expect(state.clock).toEqual({ startedAt: T0, finishedAt: T0 + 180_000 })
     expect(elapsedMs(state, T0 + 900_000)).toBe(180_000)
@@ -555,9 +555,9 @@ describe("the overall workout clock", () => {
   })
 })
 
-describe("reading a record written before these controls existed", () => {
-  /** Exactly what the released version 3 wrote: no settings, no clock, no kind. */
-  const legacyV3 = {
+describe("reading a record without the optional fields", () => {
+  /** The required fields only: no settings, no clock, no kind. */
+  const minimal = {
     version: SCHEMA_VERSION,
     workoutId: "pull",
     completed: {
@@ -565,7 +565,6 @@ describe("reading a record written before these controls existed", () => {
       "seated-row": [true, false, false],
       "bent-over-row": [false, false, false],
       "rear-delt-raise": [false, false, false],
-      shrugs: [false, false, false],
       "biceps-curl": [false, false, false],
       "back-hyperextension": [false, false, false],
     },
@@ -574,17 +573,15 @@ describe("reading a record written before these controls existed", () => {
       "seated-row": "",
       "bent-over-row": "",
       "rear-delt-raise": "",
-      shrugs: "20",
-      "biceps-curl": "",
+      "biceps-curl": "20",
       "back-hyperextension": "",
     },
     reps: {
       "lat-pulldown-wide": "10",
-      "seated-row": "12–15",
-      "bent-over-row": "12–15",
+      "seated-row": "8–12",
+      "bent-over-row": "10–12",
       "rear-delt-raise": "12–15",
-      shrugs: "12–15",
-      "biceps-curl": "12–15",
+      "biceps-curl": "10–12",
       "back-hyperextension": "12–15",
     },
     setCounts: {},
@@ -593,7 +590,7 @@ describe("reading a record written before these controls existed", () => {
   }
 
   it("keeps every mark, edit and the running rest", () => {
-    const state = parseState(JSON.stringify(legacyV3), T0 + 30_000)!
+    const state = parseState(JSON.stringify(minimal), T0 + 30_000)!
 
     expect(state.workoutId).toBe("pull")
     expect(state.completed["lat-pulldown-wide"]).toEqual([true, true, false])
@@ -609,7 +606,7 @@ describe("reading a record written before these controls existed", () => {
   })
 
   it("defaults the new fields: timer on, 60 s as the custom duration, no clock", () => {
-    const state = parseState(JSON.stringify(legacyV3), T0 + 30_000)!
+    const state = parseState(JSON.stringify(minimal), T0 + 30_000)!
 
     expect(state.timerEnabled).toBe(true)
     // The rest it was running is not a preset any more, so it is the custom one.
@@ -624,7 +621,7 @@ describe("reading a record written before these controls existed", () => {
 
   it("keeps a stored 90 or 120 as a clean preset", () => {
     for (const durationSeconds of [90, 120]) {
-      const raw = { ...legacyV3, timer: { ...legacyV3.timer, durationSeconds } }
+      const raw = { ...minimal, timer: { ...minimal.timer, durationSeconds } }
       expect(parseState(JSON.stringify(raw), T0)!.rest).toMatchObject({
         mode: "preset",
         presetSeconds: durationSeconds,
@@ -634,7 +631,7 @@ describe("reading a record written before these controls existed", () => {
 
   it("falls back field by field when only the new fields are broken", () => {
     const raw = {
-      ...legacyV3,
+      ...minimal,
       timerEnabled: "yes",
       rest: { mode: "sideways", presetSeconds: 77, customSeconds: 0, exerciseSeconds: 99_999 },
       clock: { startedAt: T0, finishedAt: "later" },
@@ -651,12 +648,12 @@ describe("reading a record written before these controls existed", () => {
     expect(state.clock).toEqual({ startedAt: null, finishedAt: null })
     // And nothing of the session was thrown away over it.
     expect(state.completed["lat-pulldown-wide"]).toEqual([true, true, false])
-    expect(state.weights.shrugs).toBe("20")
+    expect(state.weights["biceps-curl"]).toBe("20")
   })
 
-  it("stays at schema version 3 when written back", () => {
-    const written = JSON.parse(serializeState(parseState(JSON.stringify(legacyV3), T0)!))
-    expect(written.version).toBe(3)
+  it("keeps the schema version when written back", () => {
+    const written = JSON.parse(serializeState(parseState(JSON.stringify(minimal), T0)!))
+    expect(written.version).toBe(SCHEMA_VERSION)
     expect(written).toMatchObject({ timerEnabled: true, clock: { startedAt: null } })
     expect(written.rest).toMatchObject({ mode: "custom", customSeconds: 60 })
   })

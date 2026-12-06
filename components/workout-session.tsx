@@ -6,6 +6,16 @@ import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalSt
 
 import { ExerciseCard } from "@/components/exercise-card"
 import { RestTimer } from "@/components/rest-timer"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { SavedWorkoutsPanel } from "@/components/saved-workouts-panel"
@@ -24,6 +34,7 @@ import {
   formatClock,
   hiddenCompletedFor,
   isClockRunning,
+  isInProgress,
   isPristine,
   isWorkoutComplete,
   progressPercent,
@@ -49,6 +60,10 @@ type CopyStatus = { kind: "idle" } | { kind: "ok" } | { kind: "error"; message: 
 const TICK_INTERVAL_MS = 250
 
 export const WORKOUT_CLOCK_LABEL = "Время тренировки"
+
+/** Shown before a reset of a workout in progress, because it throws the session away. */
+export const RESET_WARNING =
+  "Отмеченные подходы, изменённые веса и повторения, таймер, время тренировки и настройки будут сброшены. Продолжить?"
 
 export interface WorkoutSessionProps {
   /**
@@ -233,6 +248,9 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
     [silenceAlarm, dispatchTimer]
   )
 
+  const [resetOpen, setResetOpen] = useState(false)
+  const inProgress = isInProgress(state)
+
   const handleReset = useCallback(() => {
     silenceAlarm()
     dispatchTimer({ type: "reset" })
@@ -240,7 +258,7 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
     setCopyStatus({ kind: "idle" })
   }, [silenceAlarm, dispatchTimer])
 
-  /** Already confirmed by the selector; starts the chosen workout from scratch. */
+  /** Confirmed by the selector when needed; starts the chosen workout from scratch. */
   const handleSelectWorkout = useCallback((workoutId: WorkoutId) => {
     silenceAlarm()
     dispatchTimer({ type: "select-workout", workoutId })
@@ -302,6 +320,7 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
       <header className="flex flex-col gap-2.5">
         <WorkoutSelector
           selected={isWorkoutId(state.workoutId) ? state.workoutId : null}
+          confirm={inProgress}
           onSelect={handleSelectWorkout}
         />
 
@@ -439,10 +458,27 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
           type="button"
           variant="secondary"
           className="h-11 grow px-3 font-normal"
-          onClick={handleReset}
+          onClick={() => {
+            // Nothing marked and no clock or rest running: there is no workout
+            // in progress to lose, so the reset needs no warning.
+            if (inProgress) setResetOpen(true)
+            else handleReset()
+          }}
         >
           Начать заново
         </Button>
+        <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Начать заново?</AlertDialogTitle>
+              <AlertDialogDescription>{RESET_WARNING}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Отмена</AlertDialogCancel>
+              <AlertDialogAction onClick={handleReset}>Сбросить</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
 
       <p role="status" aria-live="polite" className="mt-3 min-h-5 text-sm">

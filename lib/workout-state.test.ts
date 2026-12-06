@@ -12,6 +12,7 @@ import {
   countCompletedFor,
   createInitialState,
   formatDuration,
+  isInProgress,
   isPristine,
   isWorkoutComplete,
   normalizeTimer,
@@ -67,15 +68,15 @@ describe("initial state", () => {
     expect(DEFAULT_WORKOUT_ID).toBe("pull")
   })
 
-  it("seeds weights and reps from the plan: 12–15 reps, no weight", () => {
+  it("seeds weights and reps from the plan: its rep ranges, no weight", () => {
     const push = createInitialState("push")
     expect(push.reps["lateral-raise"]).toBe("12–15")
-    expect(push.reps["pull-ups"]).toBe("12–15")
+    expect(push.reps["bench-press"]).toBe("6–10")
     expect(Object.values(push.weights).every((weight) => weight === "")).toBe(true)
 
     const legs = createInitialState("legs")
     expect(legs.weights["decline-crunch"]).toBe("")
-    expect(legs.reps["legs-hyperextension"]).toBe("12–15")
+    expect(legs.reps["romanian-deadlift"]).toBe("8–12")
   })
 
   it("allocates one mark per planned set", () => {
@@ -100,10 +101,10 @@ describe("initial state", () => {
 })
 
 describe("totals per workout", () => {
-  it("counts 21 sets for each of the three days", () => {
-    expect(totalSets(createInitialState("pull"))).toBe(21)
-    expect(totalSets(createInitialState("push"))).toBe(21)
-    expect(totalSets(createInitialState("legs"))).toBe(21)
+  it("counts 18 sets for each of the three days", () => {
+    expect(totalSets(createInitialState("pull"))).toBe(18)
+    expect(totalSets(createInitialState("push"))).toBe(18)
+    expect(totalSets(createInitialState("legs"))).toBe(18)
   })
 })
 
@@ -125,19 +126,19 @@ describe("progress", () => {
     expect(progressPercent(state)).toBe(0)
 
     state = toggle(state, "bench-press", 0)
-    expect(progressPercent(state)).toBe(5) // 1/21 = 4.76…
+    expect(progressPercent(state)).toBe(6) // 1/18 = 5.56…
 
     state = toggle(state, "bench-press", 1)
-    expect(progressPercent(state)).toBe(10) // 2/21 = 9.52…
+    expect(progressPercent(state)).toBe(11) // 2/18 = 11.1…
 
     const done = markAll(createInitialState("push"))
-    expect(countCompleted(done)).toBe(21)
+    expect(countCompleted(done)).toBe(18)
     expect(progressPercent(done)).toBe(100)
   })
 
-  it("counts all 21 sets of the Pull day", () => {
+  it("counts all 18 sets of the Pull day", () => {
     const done = markAll(createInitialState("pull"))
-    expect(countCompleted(done)).toBe(21)
+    expect(countCompleted(done)).toBe(18)
     expect(progressPercent(done)).toBe(100)
     expect(isWorkoutComplete(done)).toBe(true)
   })
@@ -179,7 +180,7 @@ describe("editable weight and reps", () => {
     let state = createInitialState("legs")
     state = workoutReducer(state, {
       type: "set-reps",
-      exerciseId: "neck-curl",
+      exerciseId: "calf-raise",
       value: "до отказа",
     })
     state = workoutReducer(state, {
@@ -188,7 +189,7 @@ describe("editable weight and reps", () => {
       value: "свой вес",
     })
 
-    expect(state.reps["neck-curl"]).toBe("до отказа")
+    expect(state.reps["calf-raise"]).toBe("до отказа")
     expect(state.weights["decline-crunch"]).toBe("свой вес")
   })
 
@@ -197,7 +198,7 @@ describe("editable weight and reps", () => {
     expect(workoutReducer(state, { type: "set-weight", exerciseId: "nope", value: "5" })).toBe(
       state
     )
-    expect(workoutReducer(state, { type: "set-reps", exerciseId: "shrugs", value: "5" })).toBe(
+    expect(workoutReducer(state, { type: "set-reps", exerciseId: "biceps-curl", value: "5" })).toBe(
       state
     )
   })
@@ -231,17 +232,17 @@ describe("rest timer", () => {
 
   it("stops the timer and completes the workout on the final set", () => {
     let state = createInitialState("push")
-    // Mark 20 of 21 sets.
+    // Mark 17 of 18 sets.
     for (const exercise of PUSH.exercises) {
       for (let setIndex = 0; setIndex < exercise.sets; setIndex += 1) {
-        if (exercise.id === "pull-ups" && setIndex === 2) continue
+        if (exercise.id === "triceps-extension" && setIndex === 2) continue
         state = toggle(state, exercise.id, setIndex)
       }
     }
-    expect(countCompleted(state)).toBe(20)
+    expect(countCompleted(state)).toBe(17)
     expect(state.timer.status).toBe("running")
 
-    state = toggle(state, "pull-ups", 2, T0 + 1_000)
+    state = toggle(state, "triceps-extension", 2, T0 + 1_000)
 
     expect(isWorkoutComplete(state)).toBe(true)
     expect(state.timer.status).toBe("idle")
@@ -417,6 +418,32 @@ describe("selecting another workout", () => {
   })
 })
 
+describe("workout in progress", () => {
+  it("is not in progress on a fresh session, nor after edits alone", () => {
+    const fresh = createInitialState("push")
+    expect(isInProgress(fresh)).toBe(false)
+
+    let edited = workoutReducer(fresh, { type: "set-weight", exerciseId: "bench-press", value: "60" })
+    edited = workoutReducer(edited, { type: "set-sound", enabled: false })
+    edited = workoutReducer(edited, { type: "select-duration", seconds: 120, now: T0 })
+    expect(isInProgress(edited)).toBe(false)
+  })
+
+  it("is in progress with a marked set, a rest of any kind, or a running clock", () => {
+    const marked = toggle(createInitialState("push"), "bench-press", 0)
+    expect(isInProgress(marked)).toBe(true)
+
+    // Rest skipped and the set unmarked: the workout clock is still ticking.
+    let unmarked = workoutReducer(marked, { type: "skip" })
+    unmarked = toggle(unmarked, "bench-press", 0, T0 + 1_000)
+    expect(countCompleted(unmarked)).toBe(0)
+    expect(unmarked.timer.status).toBe("idle")
+    expect(isInProgress(unmarked)).toBe(true)
+
+    expect(isInProgress(workoutReducer(unmarked, { type: "reset" }))).toBe(false)
+  })
+})
+
 describe("pristine session", () => {
   it("is pristine only on the default workout with nothing touched", () => {
     const fresh = createInitialState()
@@ -425,7 +452,7 @@ describe("pristine session", () => {
     expect(isPristine(toggle(fresh, "lat-pulldown-wide", 0))).toBe(false)
     expect(isPristine(createInitialState("push"))).toBe(false)
     expect(
-      isPristine(workoutReducer(fresh, { type: "set-weight", exerciseId: "shrugs", value: "20" }))
+      isPristine(workoutReducer(fresh, { type: "set-weight", exerciseId: "biceps-curl", value: "20" }))
     ).toBe(false)
     expect(isPristine(workoutReducer(fresh, { type: "set-sound", enabled: false }))).toBe(false)
     expect(
@@ -512,10 +539,10 @@ describe("buildResultsText", () => {
     expect(text).toContain("Грудь")
     expect(text).toContain("1. Жим лёжа — 3 × 6 повт., вес 15 кг — выполнено 1/3")
     expect(text).toContain(
-      "2. Жим на наклонной — 3 × 12–15 повт., вес не указан — выполнено 0/3"
+      "2. Жим на наклонной — 3 × 8–12 повт., вес не указан — выполнено 0/3"
     )
-    expect(text).toContain("7. Подтягивания — 3 × 12–15 повт., вес не указан — выполнено 0/3")
-    expect(text).toContain("Итого: 1 / 21 подходов (5%)")
+    expect(text).toContain("6. Трицепс на блоке — 3 × 10–15 повт., вес не указан — выполнено 0/3")
+    expect(text).toContain("Итого: 1 / 18 подходов (6%)")
     expect(text).toContain("Отдых между подходами: 90 с")
   })
 
@@ -528,14 +555,14 @@ describe("buildResultsText", () => {
     })
     state = workoutReducer(state, {
       type: "set-reps",
-      exerciseId: "neck-curl",
+      exerciseId: "calf-raise",
       value: "до отказа",
     })
 
     const text = buildResultsText(state)
-    expect(text).toContain("5. Пресс на наклонной скамье — 3 × 12–15 повт., вес: свой вес")
+    expect(text).toContain("6. Пресс на наклонной скамье — 3 × 12–15 повт., вес: свой вес")
     expect(text).toContain(
-      "6. Сгибание шеи лёжа на спине с блином — 3 × до отказа, вес не указан"
+      "5. Подъём на икры стоя — 3 × до отказа, вес не указан"
     )
   })
 
@@ -543,8 +570,8 @@ describe("buildResultsText", () => {
     const text = buildResultsText(createInitialState("legs"))
 
     expect(text).toContain("Ноги")
-    expect(text).toContain("7. Гиперэкстензия на поясницу — 3 × 12–15 повт., вес не указан")
-    expect(text).toContain("Итого: 0 / 21 подходов (0%)")
+    expect(text).toContain("6. Пресс на наклонной скамье — 3 × 12–15 повт., вес не указан")
+    expect(text).toContain("Итого: 0 / 18 подходов (0%)")
     expect(text).not.toContain("Жим лёжа")
   })
 
@@ -552,9 +579,9 @@ describe("buildResultsText", () => {
     const text = buildResultsText(createInitialState())
     expect(text).toContain("Спина")
     expect(text).toContain(
-      "1. Тяга верхнего блока широким хватом — 3 × 12–15 повт., вес не указан — выполнено 0/3"
+      "1. Подтягивания или тяга верхнего блока — 3 × 6–10 повт., вес не указан — выполнено 0/3"
     )
-    expect(text).toContain("Итого: 0 / 21 подходов (0%)")
+    expect(text).toContain("Итого: 0 / 18 подходов (0%)")
   })
 
   it("names every exercise of every workout exactly once", () => {
