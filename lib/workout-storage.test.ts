@@ -84,6 +84,25 @@ describe("roundtrip", () => {
     expect(restored!.timer.durationSeconds).toBe(120)
   })
 
+  it("restores the last marked set, and reads a broken one as unknown", () => {
+    const state = workoutReducer(createInitialState("push"), {
+      type: "toggle-set",
+      exerciseId: "bench-press",
+      setIndex: 0,
+      now: T0,
+    })
+    expect(state.lastSet).toEqual({ at: T0, kind: "set" })
+    expect(parseState(serializeState(state), T0)!.lastSet).toEqual({ at: T0, kind: "set" })
+
+    for (const lastSet of [undefined, null, "soon", { at: "soon", kind: "set" }, { at: T0, kind: "nap" }]) {
+      const raw = { ...JSON.parse(serializeState(state)), lastSet }
+      const parsed = parseState(JSON.stringify(raw), T0)!
+      // Only the estimate loses accuracy; the session itself is intact.
+      expect(parsed.lastSet).toBeNull()
+      expect(countCompleted(parsed)).toBe(1)
+    }
+  })
+
   it("remembers which workout was selected", () => {
     for (const id of ["pull", "push", "legs"] as const) {
       saveState(createInitialState(id))

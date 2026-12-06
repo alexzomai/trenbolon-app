@@ -29,6 +29,7 @@ import {
   isFiniteTimestamp,
   normalizeTimer,
   type ClockState,
+  type LastSet,
   type RestKind,
   type RestSettings,
   type TimerState,
@@ -73,6 +74,8 @@ interface PersistedState {
   timer: TimerState
   /** Optional; absent means "no workout had been started yet". */
   clock?: ClockState
+  /** Optional; absent means "no set marked yet", which only costs estimate accuracy. */
+  lastSet?: LastSet | null
 }
 
 const TIMER_STATUSES: readonly TimerStatus[] = ["idle", "running", "paused", "finished"]
@@ -203,6 +206,14 @@ function readClock(value: unknown): ClockState {
   return { startedAt, finishedAt }
 }
 
+/** The last marked set, read leniently: anything odd simply means "unknown". */
+function readLastSet(value: unknown): LastSet | null {
+  if (!isPlainObject(value)) return null
+  const { at, kind } = value
+  if (!isFiniteTimestamp(at) || !REST_KINDS.includes(kind as RestKind)) return null
+  return { at, kind: kind as RestKind }
+}
+
 function validateStringMap(value: unknown, workout: WorkoutDefinition): Record<string, string> | null {
   if (!isPlainObject(value)) return null
   const result: Record<string, string> = {}
@@ -307,6 +318,7 @@ export function parseState(raw: string | null, now: number): WorkoutState | null
     // An expired deadline becomes "finished" with no pending beep.
     timer: normalizeTimer(timer, now),
     clock: readClock(parsed.clock),
+    lastSet: readLastSet(parsed.lastSet),
     beepAt: null,
   }
 }
@@ -326,6 +338,7 @@ export function serializeState(state: WorkoutState): string {
     rest: state.rest,
     timer: state.timer,
     clock: state.clock,
+    lastSet: state.lastSet,
   }
   return JSON.stringify(persisted)
 }
