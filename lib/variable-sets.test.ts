@@ -37,7 +37,6 @@ vi.mock("./workout-plan", async (importOriginal) => {
 
 const { getWorkout } = await import("./workout-plan")
 const {
-  buildResultsText,
   countCompleted,
   countCompletedFor,
   createInitialState,
@@ -125,12 +124,6 @@ describe("choosing a set count", () => {
     const state = setSets(createInitialState("push"), 2)
     expect(isPristine(state)).toBe(false)
     expect(workoutReducer(state, { type: "reset" }).setCounts["variable"]).toBe(3)
-  })
-
-  it("is reported by the results text instead of the planned count", () => {
-    const text = buildResultsText(setSets(createInitialState("push"), 2))
-    expect(text).toContain("2. Упражнение с выбором — 2 × 12–15 повт., вес не указан — выполнено 0/2")
-    expect(text).toContain("Итого: 0 / 5 подходов (0%)")
   })
 })
 

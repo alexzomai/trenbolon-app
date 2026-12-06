@@ -3,7 +3,7 @@
  *
  * Everything here is a plain function of (state, action, now) so it can be unit
  * tested without a DOM, and so the UI layer only has to deal with rendering and
- * side effects (clipboard, audio, localStorage).
+ * side effects (audio, localStorage).
  *
  * There is exactly **one** session at a time. The state carries the id of the
  * workout it belongs to, so every selector can look the plan up itself. Picking
@@ -637,51 +637,4 @@ export const TIMER_STATUS_LABELS: Record<TimerStatus, string> = {
   running: "Идёт отдых",
   paused: "Пауза",
   finished: "Отдых завершён",
-}
-
-/** A weight or reps entry that is a plain figure rather than free text. */
-const NUMERIC_ENTRY = /^[\d\s.,–—-]+$/
-
-/**
- * Plain-text summary of the current session, used by "Скопировать результаты".
- * Reads the live workout, edited weights/reps and chosen set counts rather than
- * the plan defaults.
- */
-export function buildResultsText(state: WorkoutState): string {
-  const workout = workoutOf(state)
-  const lines: string[] = [workout.title]
-
-  workout.exercises.forEach((exercise, index) => {
-    const sets = setsFor(state, exercise)
-    const done = countCompletedFor(state, exercise)
-    const weight = (state.weights[exercise.id] ?? "").trim()
-    const reps = (state.reps[exercise.id] ?? "").trim()
-
-    // Free text ("до отказа", "свой вес") must not be given a unit.
-    const details = [
-      reps
-        ? NUMERIC_ENTRY.test(reps)
-          ? `${sets} × ${reps} повт.`
-          : `${sets} × ${reps}`
-        : `${sets} × — повт.`,
-    ]
-    details.push(
-      weight
-        ? NUMERIC_ENTRY.test(weight)
-          ? `вес ${weight} кг`
-          : `вес: ${weight}`
-        : "вес не указан"
-    )
-
-    lines.push(
-      `${index + 1}. ${exercise.name} — ${details.join(", ")} — выполнено ${done}/${sets}`
-    )
-  })
-
-  const completed = countCompleted(state)
-  lines.push(`Итого: ${completed} / ${totalSets(state)} подходов (${progressPercent(state)}%)`)
-  lines.push(`Отдых между подходами: ${restSecondsFor(state, "set")} с`)
-  lines.push(`Отдых между упражнениями: ${restSecondsFor(state, "exercise")} с`)
-
-  return lines.join("\n")
 }
