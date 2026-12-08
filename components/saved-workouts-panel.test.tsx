@@ -143,6 +143,57 @@ describe("editing", () => {
     vi.unstubAllGlobals()
   })
 
+  describe("without the Clipboard API (a plain-HTTP address)", () => {
+    const copyPrompt = async () => {
+      open()
+      click(COPY_PROMPT_LABEL, dialog())
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    }
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      Reflect.deleteProperty(document, "execCommand")
+    })
+
+    it("copies through a selection instead", async () => {
+      let copied = ""
+      Object.defineProperty(document, "execCommand", {
+        configurable: true,
+        value: vi.fn(() => {
+          copied = document.querySelector<HTMLTextAreaElement>("textarea[readonly]")!.value
+          return true
+        }),
+      })
+      await copyPrompt()
+      expect(document.execCommand).toHaveBeenCalledWith("copy")
+      expect(copied).toBe(AI_PROMPT)
+      expect(dialog()).toHaveTextContent("Промпт скопирован")
+      // The helper field is gone again: only the editor's own text field is left.
+      expect(document.querySelectorAll("textarea")).toHaveLength(1)
+    })
+
+    it("falls back to the selection when the Clipboard API refuses", async () => {
+      vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: () => Promise.reject(new Error("denied")) } })
+      Object.defineProperty(document, "execCommand", { configurable: true, value: vi.fn(() => true) })
+      await copyPrompt()
+      expect(document.execCommand).toHaveBeenCalledWith("copy")
+      expect(dialog()).toHaveTextContent("Промпт скопирован")
+    })
+
+    it("says so when nothing could be copied", async () => {
+      Object.defineProperty(document, "execCommand", { configurable: true, value: vi.fn(() => false) })
+      await copyPrompt()
+      expect(dialog()).toHaveTextContent("Не удалось скопировать")
+      expect(document.querySelectorAll("textarea")).toHaveLength(1)
+    })
+  })
+
+  it("reads text typed with plain x and - and shows ranges with a dash", () => {
+    open("## Моя\n1. Жим сидя - 3x10-12, 16 кг\n")
+    click("Запустить Моя", dialog())
+    expect(screen.getByRole("listitem")).toHaveTextContent("3 × 10–12")
+    expect(screen.getByDisplayValue("16 кг")).toBeInTheDocument()
+  })
+
   it("removes every workout when the text is emptied", () => {
     open(TEXT)
     click("Изменить", dialog())

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  CHIME_ALARM_SECONDS,
   CHIME_CYCLE_SECONDS,
   CHIME_NOTES,
   CHIME_NOTE_SECONDS,
@@ -51,5 +52,15 @@ describe("the chime", () => {
     expect(Math.abs(chimeSample(lastNoteEnd - 0.01))).toBeLessThan(0.001)
     expect(chimeSample(lastNoteEnd + 0.1)).toBe(0)
     expect(chimeSample(CHIME_CYCLE_SECONDS + 0.05)).toBeCloseTo(chimeSample(0.05), 10)
+  })
+})
+
+describe("the whole signal", () => {
+  it("is the phrase played twice within three seconds", () => {
+    expect(CHIME_ALARM_SECONDS).toBeLessThanOrEqual(3)
+    const phrases = Math.floor(CHIME_ALARM_SECONDS / CHIME_CYCLE_SECONDS)
+    expect(phrases).toBe(2)
+    const lastNoteEnd = (phrases - 1) * CHIME_CYCLE_SECONDS + CHIME_NOTES.at(-1)!.offset + CHIME_NOTE_SECONDS
+    expect(lastNoteEnd).toBeLessThanOrEqual(CHIME_ALARM_SECONDS)
   })
 })
