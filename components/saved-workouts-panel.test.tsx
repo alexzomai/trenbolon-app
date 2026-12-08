@@ -124,7 +124,7 @@ describe("editing", () => {
   it("adds the current workout as text", () => {
     open()
     click(ADD_CURRENT_LABEL, dialog())
-    expect(area().value).toContain("## Спина, бицепс\n\n1. Подтягивания или тяга верхнего блока — 3×6–10\n")
+    expect(area().value).toContain("## Спина, бицепс\n\n1. Подтягивания или тяга верхнего блока - 3x6-10\n")
     click("Сохранить", dialog())
     expect(within(dialog()).getByRole("button", { name: "Запустить Спина, бицепс" })).toBeInTheDocument()
   })

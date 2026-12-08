@@ -282,7 +282,7 @@ export function SavedWorkoutsPanel({ state, onStart }: SavedWorkoutsPanelProps) 
                     </p>
                   ) : draft.trim() ? (
                     <p className="text-muted-foreground">
-                      Тренировок не найдено. Пример: «## Плечи», ниже «1. Жим сидя — 3×10–12, 16 кг».
+                      Тренировок не найдено. Пример: «## Плечи», ниже «1. Жим сидя - 3x10-12, 16 кг».
                     </p>
                   ) : null}
                   {parsed && parsed.skipped.length > 0 && (
