@@ -139,7 +139,7 @@ describe("editing", () => {
     expect(dialog()).toHaveTextContent("Промпт скопирован")
     // The example inside the brief is itself valid.
     expect(parseWorkouts(AI_PROMPT)).toMatchObject({ errors: [], skipped: [] })
-    expect(AI_PROMPT.length).toBeLessThan(600)
+    expect(AI_PROMPT.length).toBeLessThan(350)
     vi.unstubAllGlobals()
   })
 
