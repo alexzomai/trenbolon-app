@@ -33,10 +33,7 @@
 ---
 
 <p align="center">
-  <img src="docs/screenshots/mobile-overview.png" alt="Главный экран: прогресс, прогноз окончания и таймер отдыха" width="200" />
-  <img src="docs/screenshots/mobile-exercises.png" alt="Карточки упражнений с отмеченными подходами" width="200" />
-  <img src="docs/screenshots/mobile-library.png" alt="Список своих тренировок" width="200" />
-  <img src="docs/screenshots/mobile-editor.png" alt="Редактор своих тренировок: один текст в Markdown" width="200" />
+  <img src="docs/screenshots/app-screens.png" alt="Три экрана: таймер отдыха и прогресс, карточки упражнений с отмеченными подходами, редактор своих тренировок в Markdown" width="100%" />
 </p>
 
 ## Зачем
