@@ -357,7 +357,7 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
         <Progress
           value={percent}
           aria-label={`Прогресс тренировки: ${percent}%`}
-          className="h-1.5 bg-secondary [&_[data-slot=progress-indicator]]:bg-success"
+          className="h-1.5 bg-secondary [&_[data-slot=progress-indicator]]:bg-success [&_[data-slot=progress-indicator]]:duration-500 [&_[data-slot=progress-indicator]]:ease-out"
         />
       </section>
 
@@ -390,7 +390,7 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
       {complete && (
         <p
           role="status"
-          className="mt-4 rounded-xl border border-success bg-success-muted px-4 py-3 text-sm"
+          className="mt-4 rounded-xl border border-success bg-success-muted px-4 py-3 text-sm motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-300"
         >
           Тренировка завершена — отмечены все {total} подходов. Отличная работа!
         </p>

@@ -222,7 +222,7 @@ export function SavedWorkoutsPanel({ state, onStart }: SavedWorkoutsPanelProps) 
                       <button
                         type="button"
                         aria-label={`Запустить ${workout.title}`}
-                        className="flex min-h-14 w-full flex-col justify-center rounded-xl border border-border px-3 py-2 text-left outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50"
+                        className="flex min-h-14 w-full flex-col justify-center rounded-xl border border-border px-3 py-2 text-left outline-none transition duration-200 hover:bg-secondary motion-safe:active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50"
                         onClick={() => (isInProgress(state) ? setPendingStart(workout) : start(workout))}
                       >
                         <span className="font-semibold break-words">{workout.title}</span>

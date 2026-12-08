@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, Circle } from "lucide-react"
+import { Check } from "lucide-react"
 import { useId } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -70,7 +70,7 @@ export function ExerciseCard({
     <Card
       size="sm"
       className={cn(
-        "gap-2.5 rounded-xl bg-card ring-1 ring-border [--card-spacing:--spacing(3)]",
+        "gap-2.5 rounded-xl bg-card ring-1 ring-border transition-shadow duration-300 [--card-spacing:--spacing(3)]",
         // Completed cards recede rather than shout: a green hairline, no fill.
         finished && "ring-success/40"
       )}
@@ -83,7 +83,7 @@ export function ExerciseCard({
             aria-hidden="true"
             data-slot="exercise-number"
             className={cn(
-              "mt-px grid size-6 shrink-0 place-items-center rounded-md bg-secondary text-xs font-semibold tabular-nums",
+              "mt-px grid size-6 shrink-0 place-items-center rounded-md bg-secondary text-xs font-semibold tabular-nums transition-colors duration-300",
               finished ? "text-success" : "text-muted-foreground"
             )}
           >
@@ -184,17 +184,21 @@ export function ExerciseCard({
               }`}
               onClick={() => onToggleSet(setIndex)}
               className={cn(
-                "h-11 min-w-0 gap-1 px-1 text-[13px] font-normal",
+                "h-11 min-w-0 px-1 text-base font-normal tabular-nums duration-200 motion-safe:active:scale-95",
                 isDone &&
                   "border-success bg-success-muted text-foreground hover:bg-success-muted"
               )}
             >
+              {/* The button's place in the row already says which set it is, so
+                  it shows only its number, and a tick once the set is done. */}
               {isDone ? (
-                <Check aria-hidden="true" className="size-3.5 text-success" />
+                <Check
+                  aria-hidden="true"
+                  className="size-5 text-success motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-200"
+                />
               ) : (
-                <Circle aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                <span className="text-muted-foreground">{setIndex + 1}</span>
               )}
-              Подход {setIndex + 1}
             </Button>
           ))}
         </div>

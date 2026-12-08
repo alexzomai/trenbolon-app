@@ -202,7 +202,11 @@ export function RestTimer({
           role="timer"
           aria-live="off"
           aria-label={`Осталось ${formatted}`}
-          className="text-[2.75rem] leading-none font-semibold tabular-nums"
+          className={cn(
+            "text-[2.75rem] leading-none font-semibold tabular-nums",
+            // The rest is over and the signal is sounding: the digits breathe.
+            alarmActive && "motion-safe:animate-pulse"
+          )}
         >
           {formatted}
         </p>
@@ -351,7 +355,7 @@ export function RestTimer({
         <Button
           type="button"
           onClick={onStopAlarm}
-          className="mt-3 h-11 w-full font-normal"
+          className="mt-3 h-11 w-full font-normal motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-200"
         >
           {STOP_ALARM_LABEL}
         </Button>
