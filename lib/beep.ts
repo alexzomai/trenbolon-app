@@ -19,6 +19,7 @@
 
 import {
   CHIME_ATTACK_SECONDS,
+  CHIME_ALARM_SECONDS,
   CHIME_CYCLE_SECONDS,
   CHIME_FLOOR,
   CHIME_NOTES,
@@ -37,6 +38,8 @@ let repeatTimer: number | null = null
 const liveVoices = new Set<{ oscillator: OscillatorNode; envelope: GainNode }>()
 
 const CYCLE_MS = Math.round(CHIME_CYCLE_SECONDS * 1000)
+/** How many phrases fit into the whole signal. */
+const PHRASES = Math.floor(CHIME_ALARM_SECONDS / CHIME_CYCLE_SECONDS)
 
 function getAudioContextConstructor(): AudioContextConstructor | null {
   if (typeof window === "undefined") return null
@@ -107,7 +110,7 @@ function playBurst(ctx: AudioContext): void {
   }
 }
 
-function runCycle(ctx: AudioContext, ownGeneration: number): boolean {
+function runCycle(ctx: AudioContext, ownGeneration: number, phrasesLeft = PHRASES): boolean {
   if (ownGeneration !== generation) return false
   try {
     playBurst(ctx)
@@ -115,15 +118,17 @@ function runCycle(ctx: AudioContext, ownGeneration: number): boolean {
     stopAlarm()
     return false
   }
+  // The signal is short on purpose: it ends by itself after its last phrase.
+  if (phrasesLeft <= 1) return true
   repeatTimer = window.setTimeout(() => {
     repeatTimer = null
-    runCycle(ctx, ownGeneration)
+    runCycle(ctx, ownGeneration, phrasesLeft - 1)
   }, CYCLE_MS)
   return true
 }
 
 /**
- * Start the repeating end-of-rest alarm. Any alarm already sounding is stopped
+ * Start the end-of-rest alarm, which ends by itself after CHIME_ALARM_SECONDS. Any alarm already sounding is stopped
  * first, so phrases never overlap. Returns false when nothing could be played.
  */
 export function startAlarm(onStarted?: () => void, expiresAt = Infinity): boolean {

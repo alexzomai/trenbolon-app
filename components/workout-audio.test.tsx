@@ -118,7 +118,7 @@ describe("media + workout integration", () => {
   })
   it("shows a current media alarm even if the JS tick missed the deadline", async () => {
     render(<WorkoutTracker />); mark(); await settle()
-    vi.setSystemTime(195_000); Media.instances[0].currentTime = 95
+    vi.setSystemTime(192_000); Media.instances[0].currentTime = 92
     act(() => { window.dispatchEvent(new Event("pageshow")) })
     expect(screen.getByRole("button", { name: "Остановить сигнал" })).toBeInTheDocument()
     expect(startAlarm).not.toHaveBeenCalled()

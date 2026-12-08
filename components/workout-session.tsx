@@ -24,7 +24,7 @@ import { WorkoutSelector } from "@/components/workout-selector"
 import { isAudioSupported, startAlarm, stopAlarm, unlockAudio } from "@/lib/beep"
 import { type SavedWorkout } from "@/lib/saved-workouts"
 import { isWorkoutId, type WorkoutId } from "@/lib/workout-plan"
-import { RestAudio, FRESH_ALARM_MS, type RestAudioStatus } from "@/lib/rest-audio"
+import { ALARM_SECONDS, RestAudio, FRESH_ALARM_MS, type RestAudioStatus } from "@/lib/rest-audio"
 import { type RestKind, type RestSettings, type WorkoutAction } from "@/lib/workout-state"
 import {
   countCompleted,
@@ -181,6 +181,16 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
       setAlarmActive(startAlarm(() => setAlarmActive(true), state.beepAt + FRESH_ALARM_MS))
     }
   }, [state.beepAt, restAudio])
+
+  // The signal lasts a few seconds and ends by itself; its stop button goes with it.
+  useEffect(() => {
+    if (!alarmActive) return
+    const timeout = window.setTimeout(() => {
+      stopAlarm()
+      setAlarmActive(false)
+    }, ALARM_SECONDS * 1000)
+    return () => window.clearTimeout(timeout)
+  }, [alarmActive])
 
   // Leaving the page must not leave oscillators or a repeat timer behind.
   useEffect(() => () => { stopAlarm(true); restAudio.stop() }, [restAudio])

@@ -22,13 +22,15 @@ export const CHIME_PARTIALS = [
 ] as const
 
 /** How long a note rings, in seconds. */
-export const CHIME_NOTE_SECONDS = 1.2
+export const CHIME_NOTE_SECONDS = 1.1
 /** Rise time of a note: short enough to sound struck, long enough not to click. */
 export const CHIME_ATTACK_SECONDS = 0.012
 /** Level a note has died down to when it is cut off — inaudible. */
 export const CHIME_FLOOR = 0.0001
-/** One phrase and the pause after it, in seconds. */
-export const CHIME_CYCLE_SECONDS = 2.2
+/** One phrase, start to start of the next, in seconds. */
+export const CHIME_CYCLE_SECONDS = 1.5
+/** The whole signal: the phrase twice, then silence. Long enough to notice, no more. */
+export const CHIME_ALARM_SECONDS = 3
 
 /** Loudness of a note `elapsed` seconds after it was struck, 0…1. */
 function envelope(elapsed: number): number {
