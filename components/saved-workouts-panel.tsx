@@ -315,7 +315,7 @@ export function SavedWorkoutsPanel({ state, onStart }: SavedWorkoutsPanelProps) 
                   {copied && (
                     <p role="status" className="text-sm text-muted-foreground">
                       {copied === "ok"
-                        ? "Промпт скопирован: допишите пожелание, а ответ вставьте сюда."
+                        ? "Промпт скопирован."
                         : "Не удалось скопировать: браузер запретил доступ к буферу обмена."}
                     </p>
                   )}
