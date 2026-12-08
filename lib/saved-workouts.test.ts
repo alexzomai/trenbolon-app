@@ -56,7 +56,7 @@ describe("parseWorkouts", () => {
     expect(workouts.map((workout) => workout.title)).toEqual(["День 1 — Спина, бицепс", "День 2 — Ноги"])
     expect(workouts[0].restSeconds).toBe(90)
     expect(workouts[1].exercises).toEqual([
-      { id: "e1", name: "Жим ногами", sets: 4, reps: "8-12", weight: "" },
+      { id: "e1", name: "Жим ногами", sets: 4, reps: "8–12", weight: "" },
       { id: "e2", name: "Румынская тяга", sets: 3, reps: "8–12", weight: "17,5 кг" },
     ])
   })
@@ -103,9 +103,11 @@ describe("parseWorkouts", () => {
 
 describe("formatWorkouts", () => {
   it("round-trips through the parser", () => {
-    const { workouts } = parseWorkouts("## А\nОтдых: 75\n1. Махи — 2–4×12, 8 кг\n2. Жим — 3×до отказа\n\n## Б\n- Тяга — 1×5")
+    const { workouts } = parseWorkouts("## А\nОтдых: 75\n1. Махи — 2–4×12–15, 8 кг\n2. Жим — 3×до отказа\n\n## Б\n- Тяга — 1×5")
+    // The app shows a range with a dash however it was typed.
+    expect(workouts[0].exercises[0].reps).toBe("12–15")
     const text = formatWorkouts(workouts)
-    expect(text).toBe("## А\nОтдых: 75 с\n\n1. Махи — 2–4×12, 8 кг\n2. Жим — 3×до отказа\n\n## Б\n\n1. Тяга — 1×5\n")
+    expect(text).toBe("## А\nОтдых: 75 с\n\n1. Махи - 2-4x12-15, 8 кг\n2. Жим - 3xдо отказа\n\n## Б\n\n1. Тяга - 1x5\n")
     expect(parseWorkouts(text).workouts).toEqual(workouts)
     expect(formatWorkouts([])).toBe("")
   })
@@ -131,7 +133,7 @@ describe("workouts store", () => {
       }],
     }))
     const store = createWorkoutsStore()
-    expect(store.load()).toEqual({ ok: true, value: "## Ноги\nОтдых: 2 мин\n\n1. Присед — 3×8, 40 кг\n" })
+    expect(store.load()).toEqual({ ok: true, value: "## Ноги\nОтдых: 2 мин\n\n1. Присед - 3x8, 40 кг\n" })
     store.save("")
     expect(store.load()).toEqual({ ok: true, value: "" })
     localStorage.setItem(LEGACY_WORKOUTS_KEY, "{broken")

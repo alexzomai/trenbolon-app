@@ -4,12 +4,14 @@
  *     ## Плечи и руки
  *     Отдых: 2 мин
  *
- *     1. Жим гантелей сидя — 3×10–12, 16 кг
- *     2. Махи в стороны — 2–4×12–15
- *     3. Подтягивания — 3×до отказа
+ *     1. Жим гантелей сидя - 3x10-12, 16 кг
+ *     2. Махи в стороны - 2-4x12-15
+ *     3. Подтягивания - 3xдо отказа
  *
- * A heading starts a workout, a list line shaped "название — подходы×повторения"
- * is an exercise. Everything else is the user's own notes and is left alone, so
+ * A heading starts a workout, a list line shaped "название - подходы x повторения"
+ * is an exercise. The text is written with characters a phone keyboard has at
+ * hand ("x", "-"); typographic "×", "—" and "–" are read just the same, and the
+ * app itself still shows ranges with a proper dash. Everything else is the user's own notes and is left alone, so
  * a plan written elsewhere can be pasted as it is. The text is the only stored
  * form: listing, starting and sharing all read it through `parseWorkouts`.
  */
@@ -111,7 +113,7 @@ export interface ParsedWorkouts {
 const HEADING = /^#{1,6}\s+(.+?)\s*#*$/
 const REST = /^(?:[-*+]\s+)?\**отдых\**\s*[:—–-]?\**\s*(\d+)(?::(\d{1,2}))?\s*(мин|м|сек|с)?/i
 const LIST_ITEM = /^(?:[-*+]|\d+[.)])\s+(.+)$/
-/** "название — 3×10–12, 16 кг"; sets may be a range "2–4", × may be x, х or *. */
+/** "название - 3x10-12, 16 кг"; sets may be a range "2-4"; ×, х and * work as x, — and – as -. */
 const EXERCISE = /^(.+?)\s+[—–-]\s+(\d+)(?:\s*[–-]\s*(\d+))?\s*[×xх*]\s*(.+)$/i
 
 function restSeconds(match: RegExpMatchArray): number {
@@ -172,9 +174,10 @@ export function parseWorkouts(source: string): ParsedWorkouts {
     }
     // Only the first comma splits, so "10–12, 17,5 кг" keeps its decimal comma.
     const comma = tail.indexOf(",")
-    const reps = (comma < 0 ? tail : tail.slice(0, comma)).trim()
+    // A typed "10-12" is shown in the app as the range it is: "10–12".
+    const reps = (comma < 0 ? tail : tail.slice(0, comma)).trim().replace(/(\d)\s*-\s*(\d)/g, "$1–$2")
     if (!reps) {
-      errors.push(`${where}: после «×» укажите повторения.`)
+      errors.push(`${where}: после «x» укажите повторения.`)
       return
     }
     current.exercises.push({
@@ -207,9 +210,9 @@ export function formatWorkouts(workouts: readonly WorkoutText[]): string {
         const options = exercise.setOptions ?? [exercise.sets]
         const low = Math.min(...options)
         const high = Math.max(...options)
-        const count = high > low ? `${low}–${high}` : String(exercise.sets)
+        const count = high > low ? `${low}-${high}` : String(exercise.sets)
         const weight = exercise.weight.trim() ? `, ${exercise.weight.trim()}` : ""
-        lines.push(`${index + 1}. ${exercise.name} — ${count}×${exercise.reps}${weight}`)
+        lines.push(`${index + 1}. ${exercise.name} - ${count}x${exercise.reps.replace(/–/g, "-")}${weight}`)
       })
       return lines.join("\n")
     })
@@ -220,13 +223,13 @@ export function formatWorkouts(workouts: readonly WorkoutText[]): string {
 export const SAMPLE_TEXT = `## Плечи и руки
 Отдых: 2 мин
 
-1. Жим гантелей сидя — 3×10–12, 16 кг
-2. Махи в стороны — 3×12–15, 8 кг
-3. Подтягивания — 3×до отказа
+1. Жим гантелей сидя - 3x10-12, 16 кг
+2. Махи в стороны - 3x12-15, 8 кг
+3. Подтягивания - 3xдо отказа
 `
 
 /** For an AI assistant: the format and an example, nothing else. */
-export const AI_PROMPT = `Формат тренировки: «## название» начинает тренировку, упражнение — пункт списка «название — подходы×повторения, вес». Вес и строка «Отдых: …» необязательны.
+export const AI_PROMPT = `Формат тренировки: «## название» начинает тренировку, упражнение — пункт списка «название - подходы x повторения, вес». Вес и строка «Отдых: …» необязательны.
 
 Пример:
 
