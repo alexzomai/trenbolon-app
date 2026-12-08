@@ -10,6 +10,7 @@ import {
   getWorkout,
   isRestPreset,
   isRestSeconds,
+  parseRestSeconds,
   isWorkoutId,
   maxSets,
   plannedTotalSets,
@@ -160,4 +161,20 @@ describe("the superseded plan is gone", () => {
       expect(entries).not.toContain(stale)
     }
   })
+})
+
+describe("parseRestSeconds", () => {
+  it("reads whole seconds as typed, ignoring spaces around", () => {
+    expect(parseRestSeconds("90")).toBe(90)
+    expect(parseRestSeconds(" 1 ")).toBe(1)
+    expect(parseRestSeconds("3600")).toBe(3600)
+    expect(parseRestSeconds("007")).toBe(7)
+  })
+
+  it.each(["", " ", "0", "3601", "1.5", "1,5", "1e2", "-5", "90s", "1:30", "abc"])(
+    "rejects %j",
+    (value) => {
+      expect(parseRestSeconds(value)).toBeNull()
+    }
+  )
 })

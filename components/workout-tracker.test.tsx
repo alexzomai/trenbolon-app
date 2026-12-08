@@ -1681,3 +1681,82 @@ describe("exercise card layout", () => {
     }
   })
 })
+
+describe("set buttons", () => {
+  it("show only the set number, and a tick once the set is done", () => {
+    render(<WorkoutTracker />)
+    const first = setButton(1, 1)
+    expect(first).toHaveTextContent(/^1$/)
+    expect(setButton(1, 3)).toHaveTextContent(/^3$/)
+    expect(first.querySelector("svg")).toBeNull()
+    expect(screen.queryByText(/Подход \d/)).not.toBeInTheDocument()
+
+    markSet(1, 1)
+    expect(setButton(1, 1)).toHaveTextContent("")
+    expect(setButton(1, 1).querySelector("svg")).not.toBeNull()
+    expect(setButton(1, 1)).toHaveAttribute("aria-pressed", "true")
+    // The neighbours keep their numbers.
+    expect(setButton(1, 2)).toHaveTextContent(/^2$/)
+
+    markSet(1, 1)
+    expect(setButton(1, 1)).toHaveTextContent(/^1$/)
+  })
+
+  it("keep a full name for screen readers", () => {
+    render(<WorkoutTracker />)
+    expect(setButton(1, 2)).toHaveAccessibleName(`${PULL.exercises[0].name}, подход 2: не выполнен`)
+    markSet(1, 2)
+    expect(setButton(1, 2)).toHaveAccessibleName(`${PULL.exercises[0].name}, подход 2: выполнен`)
+  })
+})
+
+describe("the signal ends by itself", () => {
+  const stopButton = () => screen.queryByRole("button", { name: STOP_ALARM_LABEL })
+
+  it("hides the stop button and silences the alarm three seconds after the rest ends", () => {
+    render(<WorkoutTracker />)
+    markSet(1, 1)
+    act(() => {
+      vi.advanceTimersByTime(90_000)
+    })
+    expect(stopButton()).toBeInTheDocument()
+
+    vi.mocked(stopAlarm).mockClear()
+    act(() => {
+      vi.advanceTimersByTime(2_900)
+    })
+    expect(stopButton()).toBeInTheDocument()
+    expect(stopAlarm).not.toHaveBeenCalled()
+
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    expect(stopButton()).not.toBeInTheDocument()
+    expect(stopAlarm).toHaveBeenCalled()
+    // Only the sound is over: the finished rest and the progress stay as they were.
+    expect(screen.getByText("1 / 18")).toBeInTheDocument()
+  })
+
+  it("does not cut the next rest's signal short with the previous one's timeout", () => {
+    render(<WorkoutTracker />)
+    markSet(1, 1)
+    act(() => {
+      vi.advanceTimersByTime(90_000)
+    })
+    // Two seconds into the signal the next set is marked: a new rest starts.
+    act(() => {
+      vi.advanceTimersByTime(2_000)
+    })
+    markSet(1, 2)
+    expect(stopButton()).not.toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(90_000)
+    })
+    expect(stopButton()).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(2_900)
+    })
+    expect(stopButton()).toBeInTheDocument()
+  })
+})

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { chimeSample } from "./chime"
 import { ALARM_SECONDS, makeRestWav, RestAudio } from "./rest-audio"
 
 class FakeAudio {
@@ -142,5 +143,78 @@ describe("rest media lifecycle", () => {
     expect(audio.start(99_000)).toBe(false)
     expect(audio.start(800_000)).toBe(false)
     expect(FakeAudio.instances).toHaveLength(0)
+  })
+})
+
+describe("three-second signal", () => {
+  it("is at most three seconds long and ends in silence", () => {
+    expect(ALARM_SECONDS).toBeLessThanOrEqual(3)
+    const view = new DataView(makeRestWav(0))
+    const samples = (view.byteLength - 44) / 2
+    expect(samples).toBe(ALARM_SECONDS * 8000)
+    // Audible while it lasts…
+    let loudest = 0
+    for (let i = 0; i < samples; i += 1) loudest = Math.max(loudest, Math.abs(view.getInt16(44 + i * 2, true)))
+    expect(loudest).toBeGreaterThan(3000)
+    // …and already quiet at the cut, so the track does not end in a click.
+    expect(Math.abs(view.getInt16(view.byteLength - 2, true))).toBeLessThan(40)
+    expect(Math.abs(chimeSample(ALARM_SECONDS - 0.001))).toBeLessThan(0.001)
+  })
+
+  it("stops counting as an alarm once the three seconds are over", async () => {
+    const audio = new RestAudio()
+    audio.start(190_000); await Promise.resolve()
+    FakeAudio.instances[0].currentTime = 92
+    expect(audio.isAlarm(192_000)).toBe(true)
+    expect(audio.isAlarm(190_000 + ALARM_SECONDS * 1000)).toBe(false)
+    audio.stop()
+  })
+})
+
+describe("lock-screen description", () => {
+  const metadata: Array<Record<string, unknown>> = []
+  class FakeMetadata {
+    constructor(init: Record<string, unknown>) { metadata.push(init) }
+  }
+  const session: { metadata: unknown } = { metadata: null }
+
+  beforeEach(() => {
+    metadata.length = 0
+    session.metadata = null
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "mediaSession")
+  })
+
+  it("names the track and gives it the app icon when playback starts", () => {
+    Object.defineProperty(navigator, "mediaSession", { configurable: true, value: session })
+    vi.stubGlobal("MediaMetadata", FakeMetadata)
+    const audio = new RestAudio()
+    audio.start(190_000)
+    expect(metadata).toEqual([
+      {
+        title: "Отдых",
+        artist: "Trenbolon",
+        artwork: [{ src: "/apple-icon.png", sizes: "512x512", type: "image/png" }],
+      },
+    ])
+    expect(session.metadata).toBeInstanceOf(FakeMetadata)
+    audio.stop()
+  })
+
+  it("plays the same without the Media Session API", () => {
+    const audio = new RestAudio()
+    expect(audio.start(190_000)).toBe(true)
+    expect(FakeAudio.instances[0].play).toHaveBeenCalledOnce()
+    audio.stop()
+  })
+
+  it("plays the same when the browser refuses the description", () => {
+    Object.defineProperty(navigator, "mediaSession", { configurable: true, value: session })
+    vi.stubGlobal("MediaMetadata", class { constructor() { throw new Error("no artwork") } })
+    const audio = new RestAudio()
+    expect(audio.start(190_000)).toBe(true)
+    expect(FakeAudio.instances[0].play).toHaveBeenCalledOnce()
+    audio.stop()
   })
 })
