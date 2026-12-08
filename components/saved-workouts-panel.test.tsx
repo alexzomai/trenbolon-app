@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ADD_CURRENT_LABEL } from "./saved-workouts-panel"
+import { ADD_CURRENT_LABEL, COPY_PROMPT_LABEL } from "./saved-workouts-panel"
 import { WorkoutTracker } from "./workout-tracker"
-import { WORKOUTS_TEXT_KEY } from "@/lib/saved-workouts"
+import { AI_PROMPT, WORKOUTS_TEXT_KEY, parseWorkouts } from "@/lib/saved-workouts"
 import { resetStorageHealthForTests } from "@/lib/workout-storage"
 
 vi.mock("@/lib/beep", () => ({
@@ -127,6 +127,20 @@ describe("editing", () => {
     expect(area().value).toContain("## Спина, бицепс\n\n1. Подтягивания или тяга верхнего блока — 3×6–10\n")
     click("Сохранить", dialog())
     expect(within(dialog()).getByRole("button", { name: "Запустить Спина, бицепс" })).toBeInTheDocument()
+  })
+
+  it("copies a short format brief for an AI assistant", async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } })
+    open()
+    click(COPY_PROMPT_LABEL, dialog())
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(writeText).toHaveBeenCalledWith(AI_PROMPT)
+    expect(dialog()).toHaveTextContent("Промпт скопирован")
+    // The example inside the brief is itself valid.
+    expect(parseWorkouts(AI_PROMPT)).toMatchObject({ errors: [], skipped: [] })
+    expect(AI_PROMPT.length).toBeLessThan(600)
+    vi.unstubAllGlobals()
   })
 
   it("removes every workout when the text is emptied", () => {
