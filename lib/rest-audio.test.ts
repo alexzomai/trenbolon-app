@@ -120,7 +120,7 @@ describe("rest media lifecycle", () => {
   it("allows on-time background playback without JS at the deadline", async () => {
     const audio = new RestAudio()
     audio.start(190_000); await Promise.resolve()
-    vi.setSystemTime(196_000); FakeAudio.instances[0].currentTime = 96
+    vi.setSystemTime(192_000); FakeAudio.instances[0].currentTime = 92
     audio.reconcile()
     expect(audio.isAlarm()).toBe(true)
     expect(FakeAudio.instances[0].play).toHaveBeenCalledOnce()

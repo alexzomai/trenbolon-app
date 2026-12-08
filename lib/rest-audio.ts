@@ -1,10 +1,10 @@
-import { chimeSample } from "./chime"
+import { chimeSample, CHIME_ALARM_SECONDS } from "./chime"
 
 /** A single finite media timeline: silence for the rest, then a 30 s alarm.
  * No JS callback or source change is required at the deadline. This improves
  * the chance of lock-screen playback, but silence does NOT defeat OS suspension.
  */
-export const ALARM_SECONDS = 30
+export const ALARM_SECONDS = CHIME_ALARM_SECONDS
 export const FRESH_ALARM_MS = 2000
 const RATE = 8000
 const MAX_REST_MS = 10 * 60 * 1000

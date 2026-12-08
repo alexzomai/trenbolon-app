@@ -1,4 +1,4 @@
-import { CHIME_CYCLE_SECONDS, CHIME_NOTES, CHIME_PARTIALS } from "./chime"
+import { CHIME_ALARM_SECONDS, CHIME_CYCLE_SECONDS, CHIME_NOTES, CHIME_PARTIALS } from "./chime"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
@@ -185,7 +185,7 @@ describe("startAlarm", () => {
     }
   })
 
-  it("repeats until stopped", () => {
+  it("plays the phrase twice and ends by itself within three seconds", () => {
     startAlarm()
     expect(ctx().oscillators).toHaveLength(PULSES_PER_BURST)
 
@@ -193,7 +193,10 @@ describe("startAlarm", () => {
     expect(ctx().oscillators).toHaveLength(2 * PULSES_PER_BURST)
 
     vi.advanceTimersByTime(10 * CYCLE_MS)
-    expect(ctx().oscillators.length).toBeGreaterThanOrEqual(10 * PULSES_PER_BURST)
+    expect(ctx().oscillators).toHaveLength(2 * PULSES_PER_BURST)
+    expect(CHIME_ALARM_SECONDS).toBeLessThanOrEqual(3)
+    // The last note has rung out before the signal's time is up.
+    expect(CYCLE_MS / 1000 + Math.max(...ctx().oscillators.map((o) => o.stoppedAt!))).toBeLessThanOrEqual(CHIME_ALARM_SECONDS)
   })
 
   it("does not overlap bursts when started twice", () => {
