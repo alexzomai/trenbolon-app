@@ -25,6 +25,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import {
+  AI_PROMPT,
   SAMPLE_TEXT,
   formatWorkouts,
   parseWorkouts,
@@ -42,6 +43,36 @@ import {
 
 export const LIBRARY_BUTTON_LABEL = "Мои тренировки"
 export const ADD_CURRENT_LABEL = "Добавить текущую тренировку"
+export const COPY_PROMPT_LABEL = "Скопировать промпт для нейросети"
+
+const LINK_CLASS =
+  "min-h-11 text-left text-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+
+/** The Clipboard API needs HTTPS; the selection fallback covers a plain-HTTP address. */
+async function copyText(value: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value)
+      return true
+    }
+  } catch {
+    // Fall through to the selection-based copy.
+  }
+  const area = document.createElement("textarea")
+  area.value = value
+  area.setAttribute("readonly", "")
+  area.style.position = "fixed"
+  area.style.opacity = "0"
+  document.body.appendChild(area)
+  area.select()
+  try {
+    return document.execCommand("copy")
+  } catch {
+    return false
+  } finally {
+    area.remove()
+  }
+}
 
 interface SavedWorkoutsPanelProps {
   /** Needed to write down "the current workout" and to know whether a start replaces progress. */
@@ -85,6 +116,7 @@ export function SavedWorkoutsPanel({ state, onStart }: SavedWorkoutsPanelProps) 
   const [saveError, setSaveError] = useState<string | null>(null)
   const [pendingStart, setPendingStart] = useState<SavedWorkout | null>(null)
   const [discard, setDiscard] = useState<"close" | "cancel" | null>(null)
+  const [copied, setCopied] = useState<"ok" | "failed" | null>(null)
 
   const workouts = useMemo(() => parseWorkouts(saved).workouts, [saved])
   const parsed = useMemo(() => (draft === null ? null : parseWorkouts(draft)), [draft])
@@ -106,6 +138,7 @@ export function SavedWorkoutsPanel({ state, onStart }: SavedWorkoutsPanelProps) 
     setDraft(null)
     setDiscard(null)
     setSaveError(null)
+    setCopied(null)
   }
 
   const handleOpenChange = (next: boolean) => {
@@ -261,16 +294,32 @@ export function SavedWorkoutsPanel({ state, onStart }: SavedWorkoutsPanelProps) 
                     <p role="alert" className="text-destructive">{saveError}</p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="min-h-11 self-start text-left text-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                  onClick={() => {
-                    const base = draft.trimEnd()
-                    setDraft(`${base}${base ? "\n\n" : ""}${currentText(state)}`)
-                  }}
-                >
-                  {ADD_CURRENT_LABEL}
-                </button>
+                <div className="flex flex-col items-start">
+                  <button
+                    type="button"
+                    className={LINK_CLASS}
+                    onClick={() => {
+                      const base = draft.trimEnd()
+                      setDraft(`${base}${base ? "\n\n" : ""}${currentText(state)}`)
+                    }}
+                  >
+                    {ADD_CURRENT_LABEL}
+                  </button>
+                  <button
+                    type="button"
+                    className={LINK_CLASS}
+                    onClick={() => void copyText(AI_PROMPT).then((ok) => setCopied(ok ? "ok" : "failed"))}
+                  >
+                    {COPY_PROMPT_LABEL}
+                  </button>
+                  {copied && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {copied === "ok"
+                        ? "Промпт скопирован: допишите пожелание, а ответ вставьте сюда."
+                        : "Не удалось скопировать: браузер запретил доступ к буферу обмена."}
+                    </p>
+                  )}
+                </div>
               </DialogBody>
               <DialogFooter>
                 <Button
