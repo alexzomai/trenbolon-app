@@ -8,8 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
-import { REST_SECONDS_MESSAGE, parseRestSeconds } from "@/lib/workout-editor"
-import { REST_PRESETS } from "@/lib/workout-plan"
+import { REST_PRESETS, REST_SECONDS_MESSAGE, parseRestSeconds } from "@/lib/workout-plan"
 import {
   TIMER_DISABLED_LABEL,
   TIMER_STATUS_LABELS,

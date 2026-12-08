@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { createWorkoutRepository, draftFromWorkout, type SavedWorkout } from "./saved-workouts"
+import { WORKOUTS_TEXT_KEY, formatWorkouts, parseWorkouts, type SavedWorkout } from "./saved-workouts"
 import { getWorkout } from "./workout-plan"
 import {
   createInitialState,
@@ -132,17 +132,16 @@ describe("saved workout session storage", () => {
     expect(Object.isFrozen(restored?.snapshot)).toBe(true)
   })
 
-  it("survives catalog edit and delete and reload", () => {
-    const repo = createWorkoutRepository()
-    const created = repo.create(draftFromWorkout(savedWorkout()))
-    if (!created.ok) throw new Error(created.error)
-    saveState(createInitialState(created.value))
+  it("survives an edit and a removal of the saved text, and a reload", () => {
+    localStorage.setItem(WORKOUTS_TEXT_KEY, formatWorkouts([savedWorkout()]))
+    const [stored] = parseWorkouts(localStorage.getItem(WORKOUTS_TEXT_KEY)!).workouts
+    saveState(createInitialState(stored))
 
-    repo.update(created.value.id, { ...draftFromWorkout(created.value), title: "Переименована" })
+    localStorage.setItem(WORKOUTS_TEXT_KEY, "## Переименована\n\n1. Жим — 1×5\n")
     expect(loadState(T0)?.snapshot?.title).toBe("Моя тренировка")
-    repo.remove(created.value.id)
+    localStorage.setItem(WORKOUTS_TEXT_KEY, "")
     expect(loadState(T0)?.snapshot?.title).toBe("Моя тренировка")
-    expect(loadState(T0)?.snapshot?.exercises).toEqual(savedWorkout().exercises)
+    expect(loadState(T0)?.snapshot?.exercises.map((exercise) => exercise.name)).toEqual(["Присед", "Тяга"])
   })
 
   it("uses the current schema version and omits the snapshot for built-ins", () => {

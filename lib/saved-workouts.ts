@@ -1,13 +1,32 @@
-import { DEFAULT_REST_SECONDS, isRestSeconds, type Exercise, type Workout } from "./workout-plan"
-import { getStorage } from "./storage-access"
+/**
+ * The user's own workouts: one plain Markdown text kept in localStorage.
+ *
+ *     ## Плечи и руки
+ *     Отдых: 2 мин
+ *
+ *     1. Жим гантелей сидя — 3×10–12, 16 кг
+ *     2. Махи в стороны — 2–4×12–15
+ *     3. Подтягивания — 3×до отказа
+ *
+ * A heading starts a workout, a list line shaped "название — подходы×повторения"
+ * is an exercise. Everything else is the user's own notes and is left alone, so
+ * a plan written elsewhere can be pasted as it is. The text is the only stored
+ * form: listing, starting and sharing all read it through `parseWorkouts`.
+ */
 
-export const SAVED_WORKOUTS_KEY = "ui-workout:workouts"
-export const SAVED_WORKOUTS_VERSION = 1
+import { getStorage } from "./storage-access"
+import { DEFAULT_REST_SECONDS, isRestSeconds, type Exercise } from "./workout-plan"
+
+export const WORKOUTS_TEXT_KEY = "ui-workout:workouts-md"
+/** Catalog of the earlier JSON format; converted to text once, then left alone. */
+export const LEGACY_WORKOUTS_KEY = "ui-workout:workouts"
 export const MAX_SETS = 100
 export const MAX_EXERCISES_PER_WORKOUT = 1000
 
-/** Definitions only. Live progress/timer state belongs to workout-storage. */
-export interface WorkoutDraft {
+export interface SavedWorkout {
+  /** `user:<title>`: a separate namespace, so it cannot shadow a built-in workout. */
+  id: `user:${string}`
+  /** Same as the title; kept because the session shows both for built-in workouts. */
   label: string
   title: string
   exercises: readonly Exercise[]
@@ -15,21 +34,25 @@ export interface WorkoutDraft {
   soundEnabled: boolean
 }
 
-export interface SavedWorkout extends WorkoutDraft {
-  /** Separate namespace: cannot overwrite a built-in workout. */
-  id: `user:${string}`
+/** A workout as something to write down: no id needed. */
+export type WorkoutText = Omit<SavedWorkout, "id" | "label">
+
+export type WorkoutStorageError = "unavailable" | "quota" | "write-failed"
+
+export type StorageResult<T> = { ok: true; value: T } | { ok: false; error: WorkoutStorageError }
+
+const STORAGE_MESSAGES: Record<WorkoutStorageError, string> = {
+  unavailable: "Хранилище браузера недоступно.",
+  quota: "В хранилище браузера не хватает места.",
+  "write-failed": "Не удалось записать данные в хранилище.",
 }
 
-export type WorkoutStorageError =
-  | "unavailable" | "quota" | "corrupt" | "unsupported-version"
-  | "invalid" | "not-found" | "write-failed"
+export function storageErrorMessage(result: Extract<StorageResult<unknown>, { ok: false }>): string {
+  return STORAGE_MESSAGES[result.error]
+}
 
-export type StorageResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: WorkoutStorageError }
+// --- validation of a running session's snapshot -----------------------------
 
-type CatalogStorage = Pick<Storage, "getItem" | "setItem">
-const fail = (error: WorkoutStorageError): StorageResult<never> => ({ ok: false, error })
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 const text = (value: unknown): value is string =>
@@ -39,178 +62,215 @@ const sets = (value: unknown): value is number =>
 const safeId = (value: unknown): value is string =>
   text(value) && !["__proto__", "constructor", "prototype"].includes(value)
 
-function validDraft(value: unknown): value is WorkoutDraft {
-  if (!object(value) || !text(value.title) || !text(value.label)) return false
-  if (typeof value.soundEnabled !== "boolean") return false
-  // Any whole number of seconds in range: presets are a UI convenience, not a
-  // storage constraint, and workouts saved with an older preset stay valid.
-  if (!isRestSeconds(value.restSeconds)) return false
-  if (!Array.isArray(value.exercises) || !value.exercises.length || value.exercises.length > MAX_EXERCISES_PER_WORKOUT) return false
-  const ids = new Set<string>()
-  for (const exercise of value.exercises) {
-    if (!object(exercise) || !safeId(exercise.id) || ids.has(exercise.id)) return false
-    if (!text(exercise.name) || !sets(exercise.sets) || !text(exercise.reps)) return false
-    if (typeof exercise.weight !== "string") return false
-    if (exercise.setOptions !== undefined) {
-      if (!Array.isArray(exercise.setOptions) || !exercise.setOptions.length) return false
-      if (!exercise.setOptions.every(sets) || !exercise.setOptions.includes(exercise.sets)) return false
-      if (new Set(exercise.setOptions).size !== exercise.setOptions.length) return false
-    }
-    ids.add(exercise.id)
-  }
-  return true
-}
-
-/** Copy only supported data and never retain references to a template/draft. */
-function copyDraft(value: WorkoutDraft): WorkoutDraft {
-  return {
-    label: value.label,
-    title: value.title,
-    exercises: value.exercises.map((exercise) => ({
-      id: exercise.id, name: exercise.name, sets: exercise.sets,
-      reps: exercise.reps, weight: exercise.weight,
-      ...(exercise.setOptions ? { setOptions: [...exercise.setOptions] } : {}),
-    })),
-    restSeconds: value.restSeconds,
-    soundEnabled: value.soundEnabled,
-  }
-}
-
 export function isSavedWorkoutId(value: unknown): value is SavedWorkout["id"] {
   return typeof value === "string" && value.startsWith("user:") && value.length > 5
 }
 
 /**
- * Pure snapshot validator: no storage access, no catalog lookup. Returns a deep
- * copy of a well-formed saved workout (user-namespaced id, valid draft) or null.
- * Shared by the catalog reader and by session persistence/reducer.
+ * Returns a deep copy of a well-formed saved workout, or null. Pure: the
+ * session reducer and session storage use it to trust a snapshot.
  */
 export function parseSavedWorkout(value: unknown): SavedWorkout | null {
-  if (!validDraft(value) || !object(value) || !isSavedWorkoutId(value.id)) return null
-  return { ...copyDraft(value), id: value.id }
+  if (!object(value) || !isSavedWorkoutId(value.id)) return null
+  if (!text(value.title) || !text(value.label) || typeof value.soundEnabled !== "boolean") return null
+  if (!isRestSeconds(value.restSeconds)) return null
+  const list = value.exercises
+  if (!Array.isArray(list) || !list.length || list.length > MAX_EXERCISES_PER_WORKOUT) return null
+  const ids = new Set<string>()
+  const exercises: Exercise[] = []
+  for (const item of list) {
+    if (!object(item) || !safeId(item.id) || ids.has(item.id)) return null
+    if (!text(item.name) || !sets(item.sets) || !text(item.reps) || typeof item.weight !== "string") return null
+    const options = item.setOptions
+    if (options !== undefined) {
+      if (!Array.isArray(options) || !options.length || !options.every(sets)) return null
+      if (!options.includes(item.sets) || new Set(options).size !== options.length) return null
+    }
+    ids.add(item.id)
+    exercises.push({
+      id: item.id, name: item.name, sets: item.sets, reps: item.reps, weight: item.weight,
+      ...(options ? { setOptions: [...(options as number[])] } : {}),
+    })
+  }
+  return {
+    id: value.id, label: value.label, title: value.title, exercises,
+    restSeconds: value.restSeconds, soundEnabled: value.soundEnabled,
+  }
 }
 
-export function draftFromWorkout(
-  workout: Workout | SavedWorkout,
-  restSeconds = "restSeconds" in workout ? workout.restSeconds : DEFAULT_REST_SECONDS,
-  soundEnabled = "soundEnabled" in workout ? workout.soundEnabled : true,
-): WorkoutDraft {
-  return copyDraft({ ...workout, restSeconds, soundEnabled })
+// --- text -> workouts --------------------------------------------------------
+
+export interface ParsedWorkouts {
+  workouts: SavedWorkout[]
+  /** Problems that make the text unusable, each naming its line. */
+  errors: string[]
+  /** Numbers of list lines under a workout that are not exercises: probable typos. */
+  skipped: number[]
 }
 
-/** No browser access until a method is called, safe to import during SSR. */
-export function createWorkoutRepository(
-  storageProvider: () => CatalogStorage | null = getStorage,
-  newId: () => string = () => globalThis.crypto.randomUUID(),
-) {
-  function storage(): CatalogStorage | null {
+const HEADING = /^#{1,6}\s+(.+?)\s*#*$/
+const REST = /^(?:[-*+]\s+)?\**отдых\**\s*[:—–-]?\**\s*(\d+)(?::(\d{1,2}))?\s*(мин|м|сек|с)?/i
+const LIST_ITEM = /^(?:[-*+]|\d+[.)])\s+(.+)$/
+/** "название — 3×10–12, 16 кг"; sets may be a range "2–4", × may be x, х or *. */
+const EXERCISE = /^(.+?)\s+[—–-]\s+(\d+)(?:\s*[–-]\s*(\d+))?\s*[×xх*]\s*(.+)$/i
+
+function restSeconds(match: RegExpMatchArray): number {
+  const [, amount, seconds, unit] = match
+  if (seconds !== undefined) return Number(amount) * 60 + Number(seconds)
+  return /^м/i.test(unit ?? "") ? Number(amount) * 60 : Number(amount)
+}
+
+export function parseWorkouts(source: string): ParsedWorkouts {
+  const workouts: SavedWorkout[] = []
+  const errors: string[] = []
+  const skipped: number[] = []
+  const titles = new Set<string>()
+  // The workout being read. A heading without exercises (a document title, a
+  // "Правила" section) never becomes one, and its list lines are just notes.
+  let current: { title: string; rest: number; exercises: Exercise[]; notes: number[] } | null = null
+
+  const finish = () => {
+    if (!current || !current.exercises.length) return
+    const { title, rest, exercises, notes } = current
+    skipped.push(...notes)
+    if (titles.has(title)) errors.push(`Название «${title}» встречается дважды: назовите тренировки по-разному.`)
+    else if (exercises.length > MAX_EXERCISES_PER_WORKOUT) errors.push(`«${title}»: слишком много упражнений.`)
+    else workouts.push({ id: `user:${title}`, label: title, title, exercises, restSeconds: rest, soundEnabled: true })
+    titles.add(title)
+  }
+
+  source.split(/\r?\n/).forEach((raw, index) => {
+    const line = raw.trim()
+    const where = `Строка ${index + 1}`
+    const heading = line.match(HEADING)
+    if (heading) {
+      finish()
+      current = { title: heading[1], rest: DEFAULT_REST_SECONDS, exercises: [], notes: [] }
+      return
+    }
+    if (!current || !line) return
+    const rest = line.match(REST)
+    if (rest) {
+      const seconds = restSeconds(rest)
+      if (isRestSeconds(seconds)) current.rest = seconds
+      else errors.push(`${where}: отдых — от 1 секунды до 60 минут.`)
+      return
+    }
+    const item = line.match(LIST_ITEM)
+    if (!item) return
+    const exercise = item[1].match(EXERCISE)
+    if (!exercise) {
+      current.notes.push(index + 1)
+      return
+    }
+    const [, name, first, last, tail] = exercise
+    const low = Number(first)
+    const high = last === undefined ? low : Number(last)
+    if (low < 1 || high > MAX_SETS || high < low) {
+      errors.push(`${where}: число подходов — от 1 до ${MAX_SETS}.`)
+      return
+    }
+    // Only the first comma splits, so "10–12, 17,5 кг" keeps its decimal comma.
+    const comma = tail.indexOf(",")
+    const reps = (comma < 0 ? tail : tail.slice(0, comma)).trim()
+    if (!reps) {
+      errors.push(`${where}: после «×» укажите повторения.`)
+      return
+    }
+    current.exercises.push({
+      id: `e${current.exercises.length + 1}`,
+      name: name.trim(),
+      sets: high,
+      reps,
+      weight: comma < 0 ? "" : tail.slice(comma + 1).trim(),
+      ...(high > low ? { setOptions: Array.from({ length: high - low + 1 }, (_, step) => low + step) } : {}),
+    })
+  })
+  finish()
+  return { workouts, errors, skipped }
+}
+
+// --- workouts -> text --------------------------------------------------------
+
+function formatRest(seconds: number): string {
+  return seconds % 60 === 0 ? `${seconds / 60} мин` : `${seconds} с`
+}
+
+/** Writes workouts in the format `parseWorkouts` reads. */
+export function formatWorkouts(workouts: readonly WorkoutText[]): string {
+  return workouts
+    .map((workout) => {
+      const lines = [`## ${workout.title}`]
+      if (workout.restSeconds !== DEFAULT_REST_SECONDS) lines.push(`Отдых: ${formatRest(workout.restSeconds)}`)
+      lines.push("")
+      workout.exercises.forEach((exercise, index) => {
+        const options = exercise.setOptions ?? [exercise.sets]
+        const low = Math.min(...options)
+        const high = Math.max(...options)
+        const count = high > low ? `${low}–${high}` : String(exercise.sets)
+        const weight = exercise.weight.trim() ? `, ${exercise.weight.trim()}` : ""
+        lines.push(`${index + 1}. ${exercise.name} — ${count}×${exercise.reps}${weight}`)
+      })
+      return lines.join("\n")
+    })
+    .join("\n\n")
+    .concat(workouts.length ? "\n" : "")
+}
+
+export const SAMPLE_TEXT = `## Плечи и руки
+Отдых: 2 мин
+
+1. Жим гантелей сидя — 3×10–12, 16 кг
+2. Махи в стороны — 3×12–15, 8 кг
+3. Подтягивания — 3×до отказа
+`
+
+// --- storage -----------------------------------------------------------------
+
+type TextStorage = Pick<Storage, "getItem" | "setItem">
+
+/** Text converted from the earlier JSON catalog, or "" when there is nothing usable. */
+function legacyText(target: TextStorage): string {
+  try {
+    const data: unknown = JSON.parse(target.getItem(LEGACY_WORKOUTS_KEY) ?? "null")
+    if (!object(data) || !Array.isArray(data.workouts)) return ""
+    return formatWorkouts(
+      data.workouts.map(parseSavedWorkout).filter((workout): workout is SavedWorkout => workout !== null),
+    )
+  } catch {
+    return ""
+  }
+}
+
+/** No browser access until a method is called, so importing is safe during SSR. */
+export function createWorkoutsStore(storageProvider: () => TextStorage | null = getStorage) {
+  const storage = (): TextStorage | null => {
     try { return storageProvider() } catch { return null }
   }
 
-  function read(target: CatalogStorage): StorageResult<SavedWorkout[]> {
-    let raw: string | null
-    try { raw = target.getItem(SAVED_WORKOUTS_KEY) } catch { return fail("unavailable") }
-    if (raw === null) return { ok: true, value: [] }
-    let data: unknown
-    try { data = JSON.parse(raw) } catch { return fail("corrupt") }
-    if (!object(data) || typeof data.version !== "number") return fail("corrupt")
-    if (data.version !== SAVED_WORKOUTS_VERSION) return fail("unsupported-version")
-    if (!Array.isArray(data.workouts)) return fail("corrupt")
-    const ids = new Set<string>()
-    const workouts: SavedWorkout[] = []
-    for (const workout of data.workouts) {
-      const parsed = parseSavedWorkout(workout)
-      if (!parsed || ids.has(parsed.id)) return fail("corrupt")
-      ids.add(parsed.id)
-      workouts.push(parsed)
-    }
-    return { ok: true, value: workouts }
-  }
-
-  function write(target: CatalogStorage, workouts: SavedWorkout[]): StorageResult<SavedWorkout[]> {
+  function load(): StorageResult<string> {
+    const target = storage()
+    if (!target) return { ok: false, error: "unavailable" }
     try {
-      target.setItem(SAVED_WORKOUTS_KEY, JSON.stringify({ version: SAVED_WORKOUTS_VERSION, workouts }))
-      return { ok: true, value: workouts }
+      return { ok: true, value: target.getItem(WORKOUTS_TEXT_KEY) ?? legacyText(target) }
+    } catch {
+      return { ok: false, error: "unavailable" }
+    }
+  }
+
+  function save(value: string): StorageResult<string> {
+    const target = storage()
+    if (!target) return { ok: false, error: "unavailable" }
+    try {
+      target.setItem(WORKOUTS_TEXT_KEY, value)
+      return { ok: true, value }
     } catch (error) {
-      return fail(object(error) && (error.name === "QuotaExceededError" || error.name === "NS_ERROR_DOM_QUOTA_REACHED")
-        ? "quota" : "write-failed")
+      const quota = object(error) && (error.name === "QuotaExceededError" || error.name === "NS_ERROR_DOM_QUOTA_REACHED")
+      return { ok: false, error: quota ? "quota" : "write-failed" }
     }
   }
 
-  function list(): StorageResult<SavedWorkout[]> {
-    const target = storage()
-    return target ? read(target) : fail("unavailable")
-  }
-
-  function get(id: string): StorageResult<SavedWorkout> {
-    const result = list()
-    if (!result.ok) return result
-    const value = result.value.find((workout) => workout.id === id)
-    return value ? { ok: true, value } : fail("not-found")
-  }
-
-  function save(draft: WorkoutDraft, id?: string): StorageResult<SavedWorkout> {
-    if (!validDraft(draft)) return fail("invalid")
-    const target = storage()
-    if (!target) return fail("unavailable")
-    const result = read(target)
-    if (!result.ok) return result // Never overwrite corrupt/unknown data with an empty catalog.
-    const index = id === undefined ? -1 : result.value.findIndex((workout) => workout.id === id)
-    if (id !== undefined && index < 0) return fail("not-found")
-    let savedId: SavedWorkout["id"]
-    if (id !== undefined) savedId = result.value[index].id
-    else {
-      let token: string
-      try { token = newId() } catch { return fail("unavailable") }
-      if (!text(token)) return fail("invalid")
-      savedId = `user:${token}`
-      if (result.value.some((workout) => workout.id === savedId)) return fail("invalid")
-    }
-    const value = { ...copyDraft(draft), id: savedId }
-    if (index < 0) result.value.push(value)
-    else result.value[index] = value
-    const written = write(target, result.value)
-    return written.ok ? { ok: true, value } : written
-  }
-
-  /**
-   * Appends every draft as a new workout with a fresh ID, in one write.
-   * All-or-nothing: any invalid draft, unreadable catalog or failed write leaves
-   * the stored catalog untouched. Existing workouts are never modified.
-   */
-  function importDrafts(drafts: readonly WorkoutDraft[]): StorageResult<SavedWorkout[]> {
-    if (!drafts.length || !drafts.every(validDraft)) return fail("invalid")
-    const target = storage()
-    if (!target) return fail("unavailable")
-    const result = read(target)
-    if (!result.ok) return result
-    const taken = new Set(result.value.map((workout) => workout.id))
-    const added: SavedWorkout[] = []
-    for (const draft of drafts) {
-      let token: string
-      try { token = newId() } catch { return fail("unavailable") }
-      if (!text(token)) return fail("invalid")
-      const id: SavedWorkout["id"] = `user:${token}`
-      if (taken.has(id)) return fail("invalid")
-      taken.add(id)
-      added.push({ ...copyDraft(draft), id })
-    }
-    const written = write(target, [...result.value, ...added])
-    return written.ok ? { ok: true, value: added } : written
-  }
-
-  function remove(id: string): StorageResult<null> {
-    const target = storage()
-    if (!target) return fail("unavailable")
-    const result = read(target)
-    if (!result.ok) return result
-    if (!result.value.some((workout) => workout.id === id)) return fail("not-found")
-    const written = write(target, result.value.filter((workout) => workout.id !== id))
-    return written.ok ? { ok: true, value: null } : written
-  }
-
-  return { list, get, create: (draft: WorkoutDraft) => save(draft),
-    update: (id: string, draft: WorkoutDraft) => save(draft, id), remove, importDrafts }
+  return { load, save }
 }
 
-export const savedWorkouts = createWorkoutRepository()
+export const workoutsStore = createWorkoutsStore()
