@@ -142,3 +142,13 @@ export function isRestSeconds(value: unknown): value is number {
     value <= MAX_REST_SECONDS
   )
 }
+
+/** Whole seconds, 1…3600, as typed: a half-entered "" or "1e" is not a number. */
+export function parseRestSeconds(value: string): number | null {
+  const trimmed = value.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  const number = Number(trimmed)
+  return isRestSeconds(number) ? number : null
+}
+
+export const REST_SECONDS_MESSAGE = `Целое число секунд от ${MIN_REST_SECONDS} до ${MAX_REST_SECONDS}`

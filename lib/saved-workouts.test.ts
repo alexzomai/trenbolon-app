@@ -1,133 +1,148 @@
-import { beforeEach, afterEach, describe, expect, it, vi } from "vitest"
-import { WORKOUTS } from "./workout-plan"
-import { STORAGE_KEY } from "./workout-storage"
+import { beforeEach, describe, expect, it } from "vitest"
+
 import {
-  createWorkoutRepository, draftFromWorkout, SAVED_WORKOUTS_KEY,
-  type StorageResult, type WorkoutDraft,
+  LEGACY_WORKOUTS_KEY,
+  SAMPLE_TEXT,
+  WORKOUTS_TEXT_KEY,
+  createWorkoutsStore,
+  formatWorkouts,
+  parseSavedWorkout,
+  parseWorkouts,
 } from "./saved-workouts"
 
-function value<T>(result: StorageResult<T>): T {
-  if (!result.ok) throw new Error(result.error)
-  return result.value
-}
-const draft = () => draftFromWorkout(WORKOUTS.pull, 120, false)
-const repo = () => createWorkoutRepository()
-beforeEach(() => localStorage.clear())
-afterEach(() => vi.restoreAllMocks())
+describe("parseWorkouts", () => {
+  it("reads the sample", () => {
+    const { workouts, errors, skipped } = parseWorkouts(SAMPLE_TEXT)
+    expect(errors).toEqual([])
+    expect(skipped).toEqual([])
+    expect(workouts).toEqual([
+      {
+        id: "user:Плечи и руки",
+        label: "Плечи и руки",
+        title: "Плечи и руки",
+        restSeconds: 120,
+        soundEnabled: true,
+        exercises: [
+          { id: "e1", name: "Жим гантелей сидя", sets: 3, reps: "10–12", weight: "16 кг" },
+          { id: "e2", name: "Махи в стороны", sets: 3, reps: "12–15", weight: "8 кг" },
+          { id: "e3", name: "Подтягивания", sets: 3, reps: "до отказа", weight: "" },
+        ],
+      },
+    ])
+    // Everything it returns is a valid session snapshot.
+    expect(parseSavedWorkout(workouts[0])).toEqual(workouts[0])
+  })
 
-describe("saved workout definitions", () => {
-  it("starts empty without writing during reads", () => {
-    expect(value(repo().list())).toEqual([])
-    expect(localStorage.getItem(SAVED_WORKOUTS_KEY)).toBeNull()
+  it("takes a plan written elsewhere as it is: title, days, notes", () => {
+    const { workouts, errors, skipped } = parseWorkouts(`# План тренировок
+
+## День 1 — Спина, бицепс
+
+1. Подтягивания или тяга верхнего блока — 4×6–10
+2. Бицепс стоя — 3×10–12
+
+## День 2 — Ноги
+
+- Жим ногами - 4x8-12
+* Румынская тяга – 3 х 8–12, 17,5 кг
+
+## Правила
+
+- **Вес:** подбирайте так, чтобы оставалось 1–2 повторения в запасе.
+- **Отдых:** 2–3 минуты между подходами.
+`)
+    expect(errors).toEqual([])
+    expect(skipped).toEqual([])
+    expect(workouts.map((workout) => workout.title)).toEqual(["День 1 — Спина, бицепс", "День 2 — Ноги"])
+    expect(workouts[0].restSeconds).toBe(90)
+    expect(workouts[1].exercises).toEqual([
+      { id: "e1", name: "Жим ногами", sets: 4, reps: "8-12", weight: "" },
+      { id: "e2", name: "Румынская тяга", sets: 3, reps: "8–12", weight: "17,5 кг" },
+    ])
   })
-  it("restores every parameter and exercise order in a new repository (page reload)", () => {
-    const input = draft()
-    input.exercises = [{ id: "custom", name: "Свой этап", sets: 2, setOptions: [2, 3], reps: "до отказа", weight: "свой вес" }, ...input.exercises].reverse()
-    const saved = value(repo().create(input))
-    expect(saved.id).toMatch(/^user:/)
-    expect(value(repo().get(saved.id))).toEqual({ ...input, id: saved.id })
-    expect(JSON.parse(localStorage.getItem(SAVED_WORKOUTS_KEY)!)).toEqual({ version: 1, workouts: [saved] })
-  })
-  it("creates separate stable IDs, updates in place, deletes persistently", () => {
-    const first = value(repo().create(draft()))
-    const second = value(repo().create(draft()))
-    expect(first.id).not.toBe(second.id)
-    const changed = { ...draft(), title: "Изменённая", label: "Своя", restSeconds: 180 }
-    expect(value(repo().update(first.id, changed))).toEqual({ ...changed, id: first.id })
-    expect(value(repo().list()).map((w) => w.id)).toEqual([first.id, second.id])
-    expect(repo().remove(first.id)).toEqual({ ok: true, value: null })
-    expect(repo().get(first.id)).toEqual({ ok: false, error: "not-found" })
-    expect(value(repo().list())).toEqual([second])
-    expect(repo().remove(second.id).ok).toBe(true)
-    expect(value(repo().list())).toEqual([])
-  })
-  it("never mutates templates or retains references to editor data", () => {
-    const snapshot = JSON.stringify(WORKOUTS)
-    const input = draft()
-    input.exercises[0].name = "Своя версия"
-    const saved = value(repo().create(input))
-    input.exercises[0].name = "Не сохранено"
-    saved.exercises[0].weight = "999"
-    const read = value(repo().get(saved.id))
-    expect(read.exercises[0].name).toBe("Своя версия")
-    expect(read.exercises[0].weight).toBe("")
-    expect(JSON.stringify(WORKOUTS)).toBe(snapshot)
-    expect(repo().update("pull", input)).toEqual({ ok: false, error: "not-found" })
-  })
-  it("keeps existing session storage separate", () => {
-    localStorage.setItem(STORAGE_KEY, "existing session")
-    repo().create(draft())
-    expect(localStorage.getItem(STORAGE_KEY)).toBe("existing session")
-  })
+
   it.each([
-    { title: " " }, { label: "" }, { exercises: [] }, { restSeconds: 0 }, { restSeconds: 3601 }, { restSeconds: 90.5 }, { restSeconds: "90" }, { soundEnabled: "yes" },
-    { exercises: [{ ...draft().exercises[0], sets: 0 }] },
-    { exercises: [{ ...draft().exercises[0], sets: 1.5 }] },
-    { exercises: [{ ...draft().exercises[0], sets: Infinity }] },
-    { exercises: [{ ...draft().exercises[0], reps: "" }] },
-    { exercises: [{ ...draft().exercises[0], id: "__proto__" }] },
-    { exercises: [{ ...draft().exercises[0], setOptions: [2] }] },
-    { exercises: [draft().exercises[0], draft().exercises[0]] },
-  ])("rejects invalid draft %j without writing", (override) => {
-    expect(repo().create({ ...draft(), ...override } as WorkoutDraft)).toEqual({ ok: false, error: "invalid" })
-    expect(localStorage.getItem(SAVED_WORKOUTS_KEY)).toBeNull()
+    ["Отдых: 45", 45],
+    ["Отдых: 45 с", 45],
+    ["отдых 3 мин", 180],
+    ["Отдых: 1:30", 90],
+    ["- **Отдых:** 2 мин", 120],
+  ])("reads the rest line %s", (line, seconds) => {
+    expect(parseWorkouts(`## А\n${line}\n1. Жим — 1×5`).workouts[0].restSeconds).toBe(seconds)
   })
-  it.each(["{", "null", "[]", '{"version":1,"workouts":[{}]}'])("preserves corrupted data: %s", (raw) => {
-    localStorage.setItem(SAVED_WORKOUTS_KEY, raw)
-    expect(repo().list()).toEqual({ ok: false, error: "corrupt" })
-    expect(repo().create(draft())).toEqual({ ok: false, error: "corrupt" })
-    expect(repo().remove("user:missing")).toEqual({ ok: false, error: "corrupt" })
-    expect(localStorage.getItem(SAVED_WORKOUTS_KEY)).toBe(raw)
+
+  it("turns a range of sets into a choice, defaulting to the largest", () => {
+    const [workout] = parseWorkouts("## А\n1. Махи — 2–4×12").workouts
+    expect(workout.exercises[0]).toMatchObject({ sets: 4, setOptions: [2, 3, 4] })
   })
-  it("preserves future schema versions and blocks changes", () => {
-    const raw = '{"version":99,"workouts":[]}'
-    localStorage.setItem(SAVED_WORKOUTS_KEY, raw)
-    expect(repo().create(draft())).toEqual({ ok: false, error: "unsupported-version" })
-    expect(localStorage.getItem(SAVED_WORKOUTS_KEY)).toBe(raw)
+
+  it("reports list lines that are not exercises without failing", () => {
+    const result = parseWorkouts("## А\n1. Жим — 3×10\n2. Присед 3 по 10\nпросто заметка")
+    expect(result.errors).toEqual([])
+    expect(result.skipped).toEqual([3])
+    expect(result.workouts[0].exercises).toHaveLength(1)
   })
-  it("rejects duplicate stored IDs and malformed exercise parameters", () => {
-    const saved = value(repo().create(draft()))
-    for (const workouts of [[saved, saved], [{ ...saved, exercises: [{ ...saved.exercises[0], sets: -1 }] }]]) {
-      localStorage.setItem(SAVED_WORKOUTS_KEY, JSON.stringify({ version: 1, workouts }))
-      expect(repo().list()).toEqual({ ok: false, error: "corrupt" })
-    }
+
+  it("names the line of what it cannot accept", () => {
+    expect(parseWorkouts("## А\n1. Жим — 0×10").errors).toEqual(["Строка 2: число подходов — от 1 до 100."])
+    expect(parseWorkouts("## А\n1. Жим — 4–2×10").errors).toHaveLength(1)
+    expect(parseWorkouts("## А\nОтдых: 90 мин\n1. Жим — 1×5").errors).toEqual([
+      "Строка 2: отдых — от 1 секунды до 60 минут.",
+    ])
+    expect(parseWorkouts("## А\n1. Жим — 1×5\n## А\n1. Жим — 1×5").errors).toEqual([
+      "Название «А» встречается дважды: назовите тренировки по-разному.",
+    ])
   })
-  it("reports inaccessible property/read and SSR without throwing", () => {
-    const denied = createWorkoutRepository(() => { throw new Error("denied") })
-    expect(denied.list()).toEqual({ ok: false, error: "unavailable" })
-    expect(denied.create(draft())).toEqual({ ok: false, error: "unavailable" })
-    expect(denied.remove("user:x")).toEqual({ ok: false, error: "unavailable" })
-    expect(createWorkoutRepository(() => null).list().ok).toBe(false)
-    expect(createWorkoutRepository(() => ({ getItem() { throw new Error() }, setItem() {} })).list()).toEqual({ ok: false, error: "unavailable" })
-    vi.stubGlobal("window", undefined)
-    expect(repo().list()).toEqual({ ok: false, error: "unavailable" })
-    vi.unstubAllGlobals()
+
+  it("finds nothing in empty or heading-less text", () => {
+    expect(parseWorkouts("").workouts).toEqual([])
+    expect(parseWorkouts("1. Жим — 3×10").workouts).toEqual([])
+    expect(parseWorkouts("## Пусто\n\nтекст").workouts).toEqual([])
   })
-  it.each(["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED", "SecurityError"])("never reports success on failed create/update/delete: %s", (name) => {
-    const saved = value(repo().create(draft()))
-    const before = localStorage.getItem(SAVED_WORKOUTS_KEY)
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("failed", name) })
-    const error = name === "SecurityError" ? "write-failed" : "quota"
-    expect(repo().create(draft())).toEqual({ ok: false, error })
-    expect(repo().update(saved.id, { ...draft(), title: "Не сохранено" })).toEqual({ ok: false, error })
-    expect(repo().remove(saved.id)).toEqual({ ok: false, error })
-    expect(localStorage.getItem(SAVED_WORKOUTS_KEY)).toBe(before)
-    expect(value(repo().get(saved.id))).toEqual(saved)
+})
+
+describe("formatWorkouts", () => {
+  it("round-trips through the parser", () => {
+    const { workouts } = parseWorkouts("## А\nОтдых: 75\n1. Махи — 2–4×12, 8 кг\n2. Жим — 3×до отказа\n\n## Б\n- Тяга — 1×5")
+    const text = formatWorkouts(workouts)
+    expect(text).toBe("## А\nОтдых: 75 с\n\n1. Махи — 2–4×12, 8 кг\n2. Жим — 3×до отказа\n\n## Б\n\n1. Тяга — 1×5\n")
+    expect(parseWorkouts(text).workouts).toEqual(workouts)
+    expect(formatWorkouts([])).toBe("")
   })
-  it("does not overwrite another repository's latest writes", () => {
-    const a = repo(), b = repo()
-    value(a.list())
-    const saved = value(b.create(draft()))
-    value(a.create(draft()))
-    expect(value(b.list())).toHaveLength(2)
-    expect(value(a.get(saved.id))).toEqual(saved)
+})
+
+describe("workouts store", () => {
+  beforeEach(() => localStorage.clear())
+
+  it("keeps the text exactly as written", () => {
+    const store = createWorkoutsStore()
+    expect(store.load()).toEqual({ ok: true, value: "" })
+    expect(store.save("## А\nмоя заметка\n1. Жим — 1×5")).toMatchObject({ ok: true })
+    expect(localStorage.getItem(WORKOUTS_TEXT_KEY)).toBe("## А\nмоя заметка\n1. Жим — 1×5")
+    expect(store.load()).toEqual({ ok: true, value: "## А\nмоя заметка\n1. Жим — 1×5" })
   })
-  it("rejects ID collisions and handles unavailable UUID generation", () => {
-    const sameId = createWorkoutRepository(() => localStorage, () => "same")
-    expect(sameId.create(draft()).ok).toBe(true)
-    expect(sameId.create(draft())).toEqual({ ok: false, error: "invalid" })
-    expect(value(sameId.list())).toHaveLength(1)
-    const broken = createWorkoutRepository(() => localStorage, () => { throw new Error() })
-    expect(broken.create(draft())).toEqual({ ok: false, error: "unavailable" })
+
+  it("converts the earlier JSON catalog until text is saved", () => {
+    localStorage.setItem(LEGACY_WORKOUTS_KEY, JSON.stringify({
+      version: 1,
+      workouts: [{
+        id: "user:1", label: "Н", title: "Ноги", restSeconds: 120, soundEnabled: false,
+        exercises: [{ id: "x", name: "Присед", sets: 3, reps: "8", weight: "40 кг" }],
+      }],
+    }))
+    const store = createWorkoutsStore()
+    expect(store.load()).toEqual({ ok: true, value: "## Ноги\nОтдых: 2 мин\n\n1. Присед — 3×8, 40 кг\n" })
+    store.save("")
+    expect(store.load()).toEqual({ ok: true, value: "" })
+    localStorage.setItem(LEGACY_WORKOUTS_KEY, "{broken")
+    localStorage.removeItem(WORKOUTS_TEXT_KEY)
+    expect(store.load()).toEqual({ ok: true, value: "" })
+  })
+
+  it("reports an unavailable or full storage instead of throwing", () => {
+    expect(createWorkoutsStore(() => null).load()).toEqual({ ok: false, error: "unavailable" })
+    expect(createWorkoutsStore(() => { throw new Error("denied") }).save("x")).toEqual({ ok: false, error: "unavailable" })
+    const full = { getItem: () => null, setItem: () => { throw Object.assign(new Error("full"), { name: "QuotaExceededError" }) } }
+    expect(createWorkoutsStore(() => full).save("x")).toEqual({ ok: false, error: "quota" })
   })
 })

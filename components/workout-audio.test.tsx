@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { WorkoutTracker } from "./workout-tracker"
 import { startAlarm } from "@/lib/beep"
-import { savedWorkouts } from "@/lib/saved-workouts"
+import { WORKOUTS_TEXT_KEY } from "@/lib/saved-workouts"
 import { STORAGE_KEY } from "@/lib/workout-storage"
 
 vi.mock("@/lib/beep", () => ({
@@ -43,24 +43,19 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(
 
 describe("media + workout integration", () => {
   it("keeps a saved session and its audio independent of catalog edits/deletion, then reloads", async () => {
-    const result = savedWorkouts.create({
-      label: "Тест", title: "Сохранённая", restSeconds: 120, soundEnabled: true,
-      exercises: [{ id: "one", name: "Присед", sets: 2, reps: "10", weight: "40" }],
-    })
-    if (!result.ok) throw new Error(result.error)
+    localStorage.setItem(WORKOUTS_TEXT_KEY, "## Сохранённая\nОтдых: 2 мин\n\n1. Присед — 2×10, 40\n")
     const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
     const view = render(<WorkoutTracker />)
     click("Мои тренировки"); click("Запустить Сохранённая")
     mark(); await settle()
     const deadline = JSON.parse(localStorage.getItem(STORAGE_KEY)!).timer.deadline
-    const updated = savedWorkouts.update(result.value.id, { ...result.value, title: "Новая", restSeconds: 60 })
-    expect(updated.ok).toBe(true)
+    localStorage.setItem(WORKOUTS_TEXT_KEY, "## Новая\nОтдых: 1 мин\n\n1. Присед — 2×10, 40\n")
     click("Мои тренировки"); click("Закрыть")
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Сохранённая")
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).timer.deadline).toBe(deadline)
     expect(Media.instances).toHaveLength(1)
     expect(Media.instances[0].pause).not.toHaveBeenCalled()
-    expect(savedWorkouts.remove(result.value.id).ok).toBe(true)
+    localStorage.setItem(WORKOUTS_TEXT_KEY, "## Другая\n\n1. Жим — 1×5\n")
     click("Мои тренировки"); click("Закрыть")
     expect(screen.getByText("1 / 2")).toBeInTheDocument()
     view.unmount()
@@ -72,11 +67,7 @@ describe("media + workout integration", () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).timer.deadline).toBe(deadline)
   })
   it("relaunches a saved workout without leaving old media or duplicate clocks", async () => {
-    const result = savedWorkouts.create({
-      label: "Тест", title: "Сохранённая", restSeconds: 60, soundEnabled: true,
-      exercises: [{ id: "one", name: "Присед", sets: 2, reps: "10", weight: "40" }],
-    })
-    if (!result.ok) throw new Error(result.error)
+    localStorage.setItem(WORKOUTS_TEXT_KEY, "## Сохранённая\nОтдых: 1 мин\n\n1. Присед — 2×10, 40\n")
     const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
     render(<WorkoutTracker />)
     click("Мои тренировки"); click("Запустить Сохранённая")
