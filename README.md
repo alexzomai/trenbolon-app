@@ -16,6 +16,7 @@
   <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5" /></a>
   <a href="https://tailwindcss.com"><img src="https://img.shields.io/badge/Tailwind_CSS-4-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4" /></a>
   <a href="https://vitest.dev"><img src="https://img.shields.io/badge/тесты-Vitest-6e9f18?style=flat-square&logo=vitest&logoColor=white" alt="Тесты: Vitest" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/лицензия-MIT-blue?style=flat-square" alt="Лицензия: MIT" /></a>
 </p>
 
 <p align="center">
@@ -25,7 +26,8 @@
   <a href="#запуск">Запуск</a> ·
   <a href="#свои-тренировки">Свои тренировки</a> ·
   <a href="#команды">Команды</a> ·
-  <a href="#вопросы">Вопросы</a>
+  <a href="#вопросы">Вопросы</a> ·
+  <a href="#лицензия">Лицензия</a>
 </p>
 
 ---
@@ -174,3 +176,7 @@ lib/          состояние, хранение, прогноз, разбор
 docs/         формат своих тренировок, фоновое аудио, скриншоты
 assets/       схема для README
 ```
+
+## Лицензия
+
+[MIT](LICENSE)
