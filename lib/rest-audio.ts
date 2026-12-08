@@ -72,6 +72,7 @@ export class RestAudio {
       // The media clock must not lag behind the wall clock and ring late after
       // a suspended decoder resumes. timeupdate is best effort, not an OS promise.
       media.ontimeupdate = () => this.reconcile()
+      describeForLockScreen()
       const play = media.play()
       void play.then(() => {
         if (own !== this.generation) return
@@ -135,5 +136,23 @@ export class RestAudio {
     this.url = null
     this.deadline = null
     this.report("idle")
+  }
+}
+
+/**
+ * What the phone's lock screen shows while the rest track plays. Without it iOS
+ * falls back to the page title and its touch icon, whichever copy it has cached.
+ */
+function describeForLockScreen() {
+  try {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return
+    if (typeof MediaMetadata === "undefined") return
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: "Отдых",
+      artist: "Trenbolon",
+      artwork: [{ src: "/apple-icon.png", sizes: "512x512", type: "image/png" }],
+    })
+  } catch {
+    // Decoration only: the rest track plays the same without it.
   }
 }
