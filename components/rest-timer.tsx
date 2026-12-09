@@ -1,7 +1,7 @@
 "use client"
 
 import { ChevronDown, Pause, Play, SkipForward, Timer } from "lucide-react"
-import { useEffect, useId, useRef, useState, type RefObject } from "react"
+import { useId, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -47,7 +47,6 @@ interface RestTimerProps {
 
 export const STOP_ALARM_LABEL = "Остановить сигнал"
 export const TIMER_SWITCH_LABEL = "Таймер отдыха"
-export const CUSTOM_REST_LABEL = "Своё время"
 export const CUSTOM_REST_FIELD_LABEL = "Своё время отдыха между подходами, с"
 export const EXERCISE_REST_FIELD_LABEL = "Между упражнениями, с"
 export const APPLY_LABEL = "Применить"
@@ -66,14 +65,12 @@ function SecondsField({
   committed,
   onApply,
   applyLabel,
-  inputRef,
 }: {
   label: string
   /** The stored value. A change from elsewhere (reset, reload) refills the draft. */
   committed: number
   onApply: (seconds: number) => void
   applyLabel: string
-  inputRef?: RefObject<HTMLInputElement | null>
 }) {
   const id = useId()
   const errorId = `${id}-error`
@@ -108,7 +105,6 @@ function SecondsField({
       <div className="flex min-w-0 items-center gap-2">
         <Input
           id={id}
-          ref={inputRef}
           value={draft}
           inputMode="numeric"
           autoComplete="off"
@@ -170,14 +166,6 @@ export function RestTimer({
   // The panel is only hidden, never unmounted: a draft typed into a seconds
   // field and the running countdown survive closing it.
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const customInputRef = useRef<HTMLInputElement>(null)
-  // Bumped by «Своё время» so the focus lands after the panel is on screen.
-  const [focusTicket, setFocusTicket] = useState(0)
-  useEffect(() => {
-    if (focusTicket === 0) return
-    customInputRef.current?.focus()
-    customInputRef.current?.select()
-  }, [focusTicket])
 
   return (
     <section
@@ -247,7 +235,7 @@ export function RestTimer({
       <div
         role="group"
         aria-label="Длительность отдыха между подходами"
-        className="mt-3 grid grid-cols-3 gap-1.5"
+        className="mt-3 flex items-center gap-1.5"
       >
         {REST_PRESETS.map((seconds) => {
           const selected = !customSelected && rest.presetSeconds === seconds
@@ -259,7 +247,7 @@ export function RestTimer({
               aria-pressed={selected}
               onClick={() => onSelectDuration(seconds, { mode: "preset" })}
               className={cn(
-                "h-10 min-w-0 px-1 text-sm font-normal",
+                "h-10 min-w-0 flex-1 px-1 text-sm font-normal",
                 selected && "border-selected text-foreground"
               )}
             >
@@ -267,22 +255,27 @@ export function RestTimer({
             </Button>
           )
         })}
+        {/* A round button after the presets opens the settings. Once an own
+            duration is in use it is outlined like a selected preset. */}
         <Button
           type="button"
           variant="secondary"
-          aria-pressed={customSelected}
-          onClick={() => {
-            onSelectDuration(rest.customSeconds, { mode: "custom" })
-            // Picking «Своё время» is a request to edit it: reveal the field.
-            setSettingsOpen(true)
-            setFocusTicket((ticket) => ticket + 1)
-          }}
+          aria-expanded={settingsOpen}
+          aria-controls={settingsId}
+          onClick={() => setSettingsOpen((open) => !open)}
+          aria-label={
+            customSelected ? `${REST_SETTINGS_LABEL}, своё время ${rest.customSeconds} с` : REST_SETTINGS_LABEL
+          }
+          title={REST_SETTINGS_LABEL}
           className={cn(
-            "h-10 min-w-0 px-1 text-sm font-normal",
+            "size-10 shrink-0 px-0",
             customSelected && "border-selected text-foreground"
           )}
         >
-          {CUSTOM_REST_LABEL}
+          <ChevronDown
+            aria-hidden="true"
+            className={cn("size-5 transition-transform duration-200", settingsOpen && "rotate-180")}
+          />
         </Button>
       </div>
 
@@ -296,21 +289,6 @@ export function RestTimer({
         <Label htmlFor={timerId} className="font-normal">
           {TIMER_SWITCH_LABEL}
         </Label>
-        <Button
-          type="button"
-          variant="secondary"
-          aria-expanded={settingsOpen}
-          aria-controls={settingsId}
-          onClick={() => setSettingsOpen((open) => !open)}
-          aria-label={REST_SETTINGS_LABEL}
-          title={REST_SETTINGS_LABEL}
-          className="ml-auto size-10 px-0"
-        >
-          <ChevronDown
-            aria-hidden="true"
-            className={cn("size-5 transition-transform duration-200", settingsOpen && "rotate-180")}
-          />
-        </Button>
       </div>
 
       {/* Stays mounted when collapsed so drafts survive, but the top margin is
@@ -324,7 +302,6 @@ export function RestTimer({
           label={CUSTOM_REST_FIELD_LABEL}
           committed={rest.customSeconds}
           applyLabel={APPLY_LABEL}
-          inputRef={customInputRef}
           onApply={(seconds) => onSelectDuration(seconds, { mode: "custom" })}
         />
         <SecondsField
