@@ -1625,7 +1625,7 @@ describe("the collapsible rest settings panel", () => {
     expectCustomSelected()
   })
 
-  it("marks the round toggle while an own duration is in use", () => {
+  it("names the own duration on the round toggle without outlining it", () => {
     render(<WorkoutTracker />)
     expect(settingsToggle()).toHaveTextContent(/^$/)
     expect(settingsToggle().className).not.toContain("border-selected")
@@ -1633,7 +1633,7 @@ describe("the collapsible rest settings panel", () => {
     applyCustomRest("75")
     expect(settingsToggle()).toHaveTextContent(/^$/)
     expect(settingsToggle()).toHaveAccessibleName(`${REST_SETTINGS_LABEL}, своё время 75 с`)
-    expect(settingsToggle().className).toContain("border-selected")
+    expect(settingsToggle().className).not.toContain("border-selected")
 
     fireEvent.click(screen.getByRole("button", { name: "120 с" }))
     expect(settingsToggle()).toHaveAccessibleName(REST_SETTINGS_LABEL)
