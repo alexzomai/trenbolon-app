@@ -1599,6 +1599,12 @@ describe("the collapsible rest settings panel", () => {
     expect(settingsToggle()).toHaveAttribute("aria-expanded", "false")
   })
 
+  it("keeps the timer switch inside the collapsed settings", () => {
+    render(<WorkoutTracker />)
+    expect(settingsPanel()).toContainElement(screen.getByLabelText(TIMER_SWITCH_LABEL))
+    expect(settingsPanel()).toHaveAttribute("hidden")
+  })
+
   it("adds no vertical space below the toggle row while collapsed", () => {
     render(<WorkoutTracker />)
 
