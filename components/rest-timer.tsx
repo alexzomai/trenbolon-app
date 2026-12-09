@@ -277,18 +277,6 @@ export function RestTimer({
         </Button>
       </div>
 
-      <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1">
-        <Checkbox
-          id={timerId}
-          checked={timerEnabled}
-          onCheckedChange={(checked) => onTimerEnabledChange(checked === true)}
-          className="data-checked:border-success data-checked:bg-success data-checked:text-success-foreground"
-        />
-        <Label htmlFor={timerId} className="font-normal">
-          {TIMER_SWITCH_LABEL}
-        </Label>
-      </div>
-
       {/* Stays mounted when collapsed so drafts survive, but the top margin is
           only applied when open: a `hidden` box must add no vertical space. */}
       <div
@@ -296,6 +284,17 @@ export function RestTimer({
         hidden={!settingsOpen}
         className={cn("flex flex-col gap-3", settingsOpen && "mt-3")}
       >
+        <div className="flex min-h-11 flex-wrap items-center gap-2">
+          <Checkbox
+            id={timerId}
+            checked={timerEnabled}
+            onCheckedChange={(checked) => onTimerEnabledChange(checked === true)}
+            className="data-checked:border-success data-checked:bg-success data-checked:text-success-foreground"
+          />
+          <Label htmlFor={timerId} className="font-normal">
+            {TIMER_SWITCH_LABEL}
+          </Label>
+        </div>
         <SecondsField
           label={CUSTOM_REST_FIELD_LABEL}
           committed={rest.customSeconds}
@@ -339,7 +338,7 @@ export function RestTimer({
 
       {/* Always mounted so the live region can announce, but it reserves no
           height while silent — otherwise the collapsed card ends in a blank
-          strip below the «Настройки отдыха» row. */}
+          strip below the duration buttons. */}
       <p
         role="status"
         aria-live="assertive"
