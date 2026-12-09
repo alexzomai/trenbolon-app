@@ -5,7 +5,6 @@ import { WorkoutTracker } from "./workout-tracker"
 import {
   APPLY_LABEL,
   CUSTOM_REST_FIELD_LABEL,
-  CUSTOM_REST_LABEL,
   EXERCISE_REST_FIELD_LABEL,
   REST_SETTINGS_LABEL,
   STOP_ALARM_LABEL,
@@ -62,12 +61,17 @@ function timerDisplay(): HTMLElement {
   return screen.getByRole("timer")
 }
 
+/** The rest settings toggle; its name also carries the own duration when one is in use. */
+function settingsToggle(): HTMLElement {
+  return screen.getByRole("button", { name: new RegExp(`^${REST_SETTINGS_LABEL}`) })
+}
+
 /**
  * Reveal the collapsible "Настройки отдыха" panel. Its controls stay mounted
  * when it is closed, but they are hidden, so a click has to open it first.
  */
 function expandRestSettings() {
-  const toggle = screen.getByRole("button", { name: REST_SETTINGS_LABEL })
+  const toggle = settingsToggle()
   if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle)
 }
 
@@ -80,6 +84,14 @@ function applyCustomRest(seconds: string) {
   fireEvent.click(
     within(customRestRow()).getByRole("button", { name: APPLY_LABEL })
   )
+}
+
+/** The own duration is in use: the settings toggle names it, and no preset is pressed. */
+function expectCustomSelected() {
+  expect(settingsToggle()).toHaveAccessibleName(new RegExp(`^${REST_SETTINGS_LABEL}, своё время \\d+ с$`))
+  for (const name of ["90 с", "120 с"]) {
+    expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false")
+  }
 }
 
 /** The row holding the "Своё время" field and its own Apply button. */
@@ -1249,14 +1261,16 @@ describe("between-set and between-exercise durations", () => {
     fireEvent.click(within(exerciseRestRow()).getByRole("button", { name: APPLY_LABEL }))
   }
 
-  it("offers exactly 90, 120 and «Своё время»", () => {
+  it("offers exactly 90, 120 and the settings toggle in their place", () => {
     render(<WorkoutTracker />)
     const group = screen.getByRole("group", { name: "Длительность отдыха между подходами" })
     expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual([
       "90 с",
       "120 с",
-      CUSTOM_REST_LABEL,
+      "",
     ])
+    expect(within(group).getByRole("button", { name: REST_SETTINGS_LABEL })).toBe(settingsToggle())
+    expect(screen.queryByRole("button", { name: "Своё время" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "60 с" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "180 с" })).not.toBeInTheDocument()
   })
@@ -1277,10 +1291,7 @@ describe("between-set and between-exercise durations", () => {
 
     fireEvent.click(within(customRestRow()).getByRole("button", { name: APPLY_LABEL }))
     expect(timerDisplay()).toHaveTextContent("01:15")
-    expect(screen.getByRole("button", { name: CUSTOM_REST_LABEL })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    )
+    expectCustomSelected()
   })
 
   it.each([
@@ -1315,10 +1326,7 @@ describe("between-set and between-exercise durations", () => {
 
     render(<WorkoutTracker />)
 
-    expect(screen.getByRole("button", { name: CUSTOM_REST_LABEL })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    )
+    expectCustomSelected()
     expect(screen.getByLabelText(CUSTOM_REST_FIELD_LABEL)).toHaveValue("45")
     expect(screen.getByRole("button", { name: "90 с" })).toHaveAttribute("aria-pressed", "false")
   })
@@ -1330,10 +1338,7 @@ describe("between-set and between-exercise durations", () => {
     first.unmount()
 
     render(<WorkoutTracker />)
-    expect(screen.getByRole("button", { name: CUSTOM_REST_LABEL })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    )
+    expectCustomSelected()
     expect(screen.getByRole("button", { name: "90 с" })).toHaveAttribute("aria-pressed", "false")
   })
 
@@ -1565,10 +1570,6 @@ describe("the overall workout clock", () => {
 })
 
 describe("the collapsible rest settings panel", () => {
-  function settingsToggle(): HTMLElement {
-    return screen.getByRole("button", { name: REST_SETTINGS_LABEL })
-  }
-
   function settingsPanel(): HTMLElement {
     return document.getElementById(settingsToggle().getAttribute("aria-controls")!)!
   }
@@ -1618,26 +1619,25 @@ describe("the collapsible rest settings panel", () => {
     render(<WorkoutTracker />)
 
     applyCustomRest("45")
-    fireEvent.click(screen.getByRole("button", { name: REST_SETTINGS_LABEL }))
+    fireEvent.click(settingsToggle())
 
     expect(settingsToggle()).toHaveAttribute("aria-expanded", "false")
-    expect(screen.getByRole("button", { name: CUSTOM_REST_LABEL })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    )
+    expectCustomSelected()
   })
 
-  it("opens the panel and focuses the field when «Своё время» is picked", () => {
+  it("marks the round toggle while an own duration is in use", () => {
     render(<WorkoutTracker />)
+    expect(settingsToggle()).toHaveTextContent(/^$/)
+    expect(settingsToggle().className).not.toContain("border-selected")
 
-    fireEvent.click(screen.getByRole("button", { name: CUSTOM_REST_LABEL }))
+    applyCustomRest("75")
+    expect(settingsToggle()).toHaveTextContent(/^$/)
+    expect(settingsToggle()).toHaveAccessibleName(`${REST_SETTINGS_LABEL}, своё время 75 с`)
+    expect(settingsToggle().className).toContain("border-selected")
 
-    expect(settingsToggle()).toHaveAttribute("aria-expanded", "true")
-    expect(screen.getByLabelText(CUSTOM_REST_FIELD_LABEL)).toHaveFocus()
-    expect(screen.getByRole("button", { name: CUSTOM_REST_LABEL })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    )
+    fireEvent.click(screen.getByRole("button", { name: "120 с" }))
+    expect(settingsToggle()).toHaveAccessibleName(REST_SETTINGS_LABEL)
+    expect(settingsToggle().className).not.toContain("border-selected")
   })
 
   it("preserves a running rest and an unapplied draft when collapsed", () => {
