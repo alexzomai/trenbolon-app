@@ -89,7 +89,7 @@
   /* Selected rest preset. */
   --selected: #3b82f6;
 
-  --radius: 0.625rem;
+  --radius: 1rem;
 }
 
 @layer base {
