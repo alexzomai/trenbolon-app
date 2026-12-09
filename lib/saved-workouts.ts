@@ -6,7 +6,7 @@
  *
  *     1. Жим гантелей сидя - 3x10-12, 16 кг
  *     2. Махи в стороны - 2-4x12-15
- *     3. Подтягивания - 3xдо отказа
+ *     3. Подтягивания - 3 x до отказа
  *
  * A heading starts a workout, a list line shaped "название - подходы x повторения"
  * is an exercise. The text is written with characters a phone keyboard has at
@@ -212,7 +212,9 @@ export function formatWorkouts(workouts: readonly WorkoutText[]): string {
         const high = Math.max(...options)
         const count = high > low ? `${low}-${high}` : String(exercise.sets)
         const weight = exercise.weight.trim() ? `, ${exercise.weight.trim()}` : ""
-        lines.push(`${index + 1}. ${exercise.name} - ${count}x${exercise.reps.replace(/–/g, "-")}${weight}`)
+        const reps = exercise.reps.replace(/–/g, "-")
+        const times = /^\d/.test(reps) ? "x" : " x "
+        lines.push(`${index + 1}. ${exercise.name} - ${count}${times}${reps}${weight}`)
       })
       return lines.join("\n")
     })
@@ -225,7 +227,7 @@ export const SAMPLE_TEXT = `## Плечи и руки
 
 1. Жим гантелей сидя - 3x10-12, 16 кг
 2. Махи в стороны - 3x12-15, 8 кг
-3. Подтягивания - 3xдо отказа
+3. Подтягивания - 3 x до отказа
 `
 
 /** For an AI assistant: the format and an example, nothing else. */

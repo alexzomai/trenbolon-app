@@ -107,7 +107,7 @@ describe("formatWorkouts", () => {
     // The app shows a range with a dash however it was typed.
     expect(workouts[0].exercises[0].reps).toBe("12–15")
     const text = formatWorkouts(workouts)
-    expect(text).toBe("## А\nОтдых: 75 с\n\n1. Махи - 2-4x12-15, 8 кг\n2. Жим - 3xдо отказа\n\n## Б\n\n1. Тяга - 1x5\n")
+    expect(text).toBe("## А\nОтдых: 75 с\n\n1. Махи - 2-4x12-15, 8 кг\n2. Жим - 3 x до отказа\n\n## Б\n\n1. Тяга - 1x5\n")
     expect(parseWorkouts(text).workouts).toEqual(workouts)
     expect(formatWorkouts([])).toBe("")
   })

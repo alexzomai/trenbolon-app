@@ -262,7 +262,7 @@ export function SavedWorkoutsPanel({ state, onStart }: SavedWorkoutsPanelProps) 
                   value={draft}
                   spellCheck={false}
                   placeholder={SAMPLE_TEXT}
-                  className="min-h-48 w-full rounded-2xl border border-input bg-transparent p-3.5 font-mono text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
+                  className="min-h-48 w-full resize-none rounded-2xl border border-input bg-transparent p-3.5 font-mono text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
                   onChange={(event) => {
                     setDraft(event.target.value)
                     setSaveError(null)
