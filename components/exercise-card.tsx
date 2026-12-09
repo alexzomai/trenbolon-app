@@ -206,7 +206,7 @@ export function ExerciseCard({
               onClick={() => onToggleSet(setIndex)}
               className={cn(
                 setIndex % SETS_PER_ROW !== 0 &&
-                  "before:absolute before:top-1/2 before:left-0 before:h-5 before:w-0.5 before:-translate-x-1/2 before:-translate-y-1/2 before:bg-[#48484a]",
+                  "before:absolute before:top-1/2 before:left-0 before:h-7 before:w-0.5 before:-translate-x-1/2 before:-translate-y-1/2 before:bg-[#48484a]",
                 "relative h-11 min-w-0 rounded-none border-0 px-1 text-base font-normal tabular-nums duration-200 focus-visible:ring-inset active:brightness-90",
                 isDone && "bg-success-muted text-foreground hover:bg-success-muted"
               )}
