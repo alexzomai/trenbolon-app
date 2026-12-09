@@ -36,11 +36,8 @@ interface ExerciseCardProps {
  * Columns for the set buttons. Four never fit side by side at 360 px, so they
  * wrap into two rows rather than losing height or being squeezed narrower.
  */
-function columnsFor(sets: number): string {
-  if (sets >= 4) return "grid-cols-2 sm:grid-cols-4"
-  if (sets <= 2) return "grid-cols-2"
-  return "grid-cols-3"
-}
+/** Sets sit side by side in one pill; past this many they wrap onto more rows. */
+const SETS_PER_ROW = 6
 
 export function ExerciseCard({
   exercise,
@@ -186,7 +183,17 @@ export function ExerciseCard({
           )}
         </div>
 
-        <div className={cn("grid gap-2", columnsFor(sets))}>
+        {/* One segmented control: the 1 px gaps let a lighter grey show
+            through as the grey dividers between the sets. */}
+        <div
+          className={cn(
+            "grid gap-px overflow-hidden bg-[#48484a]",
+            visible.length > SETS_PER_ROW ? "rounded-3xl" : "rounded-full"
+          )}
+          style={{
+            gridTemplateColumns: `repeat(${Math.min(Math.max(visible.length, 1), SETS_PER_ROW)}, minmax(0, 1fr))`,
+          }}
+        >
           {visible.map((isDone, setIndex) => (
             <Button
               key={setIndex}
@@ -198,9 +205,8 @@ export function ExerciseCard({
               }`}
               onClick={() => onToggleSet(setIndex)}
               className={cn(
-                "h-11 min-w-0 px-1 text-base font-normal tabular-nums duration-200 motion-safe:active:scale-95",
-                isDone &&
-                  "border-success bg-success-muted text-foreground hover:bg-success-muted"
+                "h-11 min-w-0 rounded-none border-0 px-1 text-base font-normal tabular-nums duration-200 focus-visible:ring-inset active:brightness-90",
+                isDone && "bg-success-muted text-foreground hover:bg-success-muted"
               )}
             >
               {/* The button's place in the row already says which set it is, so
