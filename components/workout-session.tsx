@@ -305,12 +305,6 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
   return (
     <main className="mx-auto w-full max-w-[560px] px-4 py-5 sm:py-8">
       <header className="flex flex-col gap-2.5">
-        <WorkoutSelector
-          selected={isWorkoutId(state.workoutId) ? state.workoutId : null}
-          confirm={inProgress}
-          onSelect={handleSelectWorkout}
-        />
-
         {/* One toolbar row: the library, and the ⓘ button that holds every
             explanation the page used to spell out. */}
         <div className="flex items-center gap-2">
@@ -319,6 +313,12 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
           </div>
           <WorkoutInfo workout={workout} hiddenMarks={hiddenMarks} />
         </div>
+
+        <WorkoutSelector
+          selected={isWorkoutId(state.workoutId) ? state.workoutId : null}
+          confirm={inProgress}
+          onSelect={handleSelectWorkout}
+        />
 
         <h1 className="flex items-center gap-2 text-base leading-snug font-semibold sm:text-lg">
           <Dumbbell aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
