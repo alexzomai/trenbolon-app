@@ -7,6 +7,7 @@ import {
   CUSTOM_REST_FIELD_LABEL,
   EXERCISE_REST_FIELD_LABEL,
   REST_SETTINGS_LABEL,
+  SKIP_LABEL,
   STOP_ALARM_LABEL,
   TIMER_SWITCH_LABEL,
 } from "./rest-timer"
@@ -1785,5 +1786,60 @@ describe("exercise names", () => {
     // Following the link marks nothing and starts no rest.
     fireEvent.click(first)
     expect(screen.getByText("0 / 18")).toBeInTheDocument()
+  })
+})
+
+describe("the rest timer pill", () => {
+  let report: ((entry: Partial<IntersectionObserverEntry>) => void) | null = null
+
+  beforeEach(() => {
+    report = null
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          report = (entry) => callback([entry as IntersectionObserverEntry], this as never)
+        }
+        observe() {}
+        disconnect() {}
+      }
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const scrolledPast = { isIntersecting: false, boundingClientRect: { top: -50 } as DOMRect }
+  const backInView = { isIntersecting: true, boundingClientRect: { top: 10 } as DOMRect }
+  const row = () => timerDisplay().parentElement!
+
+  it("pins the timer row itself to the top once it scrolls out of view", () => {
+    render(<WorkoutTracker />)
+    expect(row().className).not.toContain("fixed")
+
+    act(() => report!(scrolledPast))
+    // The same timer and buttons, not a copy: one of each exists.
+    expect(screen.getAllByRole("timer")).toHaveLength(1)
+    expect(row().className).toContain("fixed")
+    expect(row().className).toContain("rounded-full")
+    expect(row()).toContainElement(screen.getByRole("button", { name: SKIP_LABEL }))
+
+    act(() => report!(backInView))
+    expect(row().className).not.toContain("fixed")
+  })
+
+  it("keeps its place in the card so the page does not jump", () => {
+    render(<WorkoutTracker />)
+    const slot = row().parentElement!
+    act(() => report!(scrolledPast))
+    expect(slot.className).toContain("min-h-11")
+    expect(slot).toContainElement(row())
+  })
+
+  it("does not dock while the row is still below the top", () => {
+    render(<WorkoutTracker />)
+    act(() => report!({ isIntersecting: false, boundingClientRect: { top: 900 } as DOMRect }))
+    expect(row().className).not.toContain("fixed")
   })
 })

@@ -1,7 +1,8 @@
 "use client"
 
 import { ChevronDown, Pause, Play, SkipForward, Timer } from "lucide-react"
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -167,6 +168,46 @@ export function RestTimer({
   // field and the running countdown survive closing it.
   const [settingsOpen, setSettingsOpen] = useState(false)
 
+  const slotRef = useRef<HTMLDivElement>(null)
+  const timeRef = useRef<HTMLParagraphElement>(null)
+  const controlsRef = useRef<HTMLDivElement>(null)
+  const [docked, setDocked] = useState(false)
+  useEffect(() => {
+    const slot = slotRef.current
+    if (!slot || typeof IntersectionObserver === "undefined") return
+    let current = false
+    const observer = new IntersectionObserver(([entry]) => {
+      const next = !entry.isIntersecting && entry.boundingClientRect.top < 0
+      if (next === current) return
+      current = next
+      // FLIP: note where the time and the buttons are, switch the shape, then
+      // glide them from the old place to the new one. Only transforms move,
+      // so scrolling never stalls the way a view-transition snapshot does.
+      const parts = [timeRef.current, controlsRef.current].filter((el) => el !== null)
+      const first = parts.map((el) => el.getBoundingClientRect())
+      flushSync(() => setDocked(next))
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
+      parts.forEach((el, index) => {
+        const from = first[index]
+        const to = el.getBoundingClientRect()
+        if (!to.height || typeof el.animate !== "function") return
+        const scale = from.height / to.height
+        el.animate(
+          [
+            {
+              transformOrigin: "top left",
+              transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale})`,
+            },
+            { transformOrigin: "top left", transform: "none" },
+          ],
+          { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+        )
+      })
+    })
+    observer.observe(slot)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <section
       aria-labelledby={headingId}
@@ -192,50 +233,69 @@ export function RestTimer({
         </p>
       </div>
 
-      <div className="mt-2 flex items-center gap-3">
-        <p
-          role="timer"
-          aria-live="off"
-          aria-label={`Осталось ${formatted}`}
+      {/* The slot keeps the row's height in the card. Once it scrolls up out
+          of view the row itself leaves the card and pins to the top of the
+          screen as a pill, its time and buttons gliding into place. */}
+      <div ref={slotRef} className="mt-2 min-h-11">
+        <div
           className={cn(
-            "text-[2.75rem] leading-none font-semibold tabular-nums",
-            // The rest is over and the signal is sounding: the digits breathe.
-            alarmActive && "motion-safe:animate-pulse"
+            "flex items-center",
+            docked
+              ? "fixed top-[max(0.5rem,env(safe-area-inset-top))] left-1/2 z-40 -translate-x-1/2 gap-4 rounded-full border border-border bg-muted/90 py-1.5 pr-1.5 pl-5 shadow-lg shadow-black/50 backdrop-blur motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-200"
+              : "gap-3"
           )}
         >
-          {formatted}
-        </p>
-        {/* Icon-only: the labels live in aria-label and title, so the row stays
-            compact without losing the accessible names. */}
-        <div className="ml-auto grid shrink-0 grid-cols-2 gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            className="size-11"
-            aria-label={pauseResumeLabel}
-            title={pauseResumeLabel}
-            disabled={isIdle || timer.status === "finished"}
-            onClick={onPauseResume}
-          >
-            {isPaused ? (
-              <Play aria-hidden="true" className="size-5" />
-            ) : (
-              <Pause aria-hidden="true" className="size-5" />
+          <p
+            role="timer"
+            aria-live="off"
+            aria-label={`Осталось ${formatted}`}
+            ref={timeRef}
+            className={cn(
+              // Size before leading-none: tailwind-merge drops a line height
+              // that an earlier text size would otherwise reset.
+              docked ? "text-2xl" : "text-[2.75rem]",
+              "leading-none font-semibold tabular-nums",
+              // The rest is over and the signal is sounding: the digits breathe.
+              alarmActive && "motion-safe:animate-pulse"
             )}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            className="size-11"
-            aria-label={SKIP_LABEL}
-            title={SKIP_LABEL}
-            disabled={isIdle}
-            onClick={onSkip}
           >
-            <SkipForward aria-hidden="true" className="size-5" />
-          </Button>
+            {formatted}
+          </p>
+          {/* Icon-only: the labels live in aria-label and title, so the row stays
+              compact without losing the accessible names. */}
+          <div
+            ref={controlsRef}
+            className={cn("ml-auto grid shrink-0 grid-cols-2", docked ? "gap-1.5" : "gap-2")}
+          >
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              className={docked ? "size-10" : "size-11"}
+              aria-label={pauseResumeLabel}
+              title={pauseResumeLabel}
+              disabled={isIdle || timer.status === "finished"}
+              onClick={onPauseResume}
+            >
+              {isPaused ? (
+                <Play aria-hidden="true" className="size-5" />
+              ) : (
+                <Pause aria-hidden="true" className="size-5" />
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              className={docked ? "size-10" : "size-11"}
+              aria-label={SKIP_LABEL}
+              title={SKIP_LABEL}
+              disabled={isIdle}
+              onClick={onSkip}
+            >
+              <SkipForward aria-hidden="true" className="size-5" />
+            </Button>
+          </div>
         </div>
       </div>
 
