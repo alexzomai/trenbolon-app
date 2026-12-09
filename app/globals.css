@@ -87,7 +87,7 @@
   --success-muted: #0e2a16;
 
   /* Selected rest preset. */
-  --selected: #3b82f6;
+  --selected: var(--success);
 
   --radius: 1rem;
 }
