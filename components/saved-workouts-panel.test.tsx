@@ -194,6 +194,13 @@ describe("editing", () => {
     expect(screen.getByDisplayValue("16 кг")).toBeInTheDocument()
   })
 
+  it("gives own exercises no MuscleWiki link", () => {
+    open(TEXT)
+    click("Запустить Моя", dialog())
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+    expect(screen.getByText("Присед").tagName).toBe("SPAN")
+  })
+
   it("removes every workout when the text is emptied", () => {
     open(TEXT)
     click("Изменить", dialog())

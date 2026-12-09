@@ -178,3 +178,21 @@ describe("parseRestSeconds", () => {
     }
   )
 })
+
+describe("MuscleWiki guides", () => {
+  const all = WORKOUT_IDS.flatMap((id) => WORKOUTS[id].exercises)
+
+  it("link every built-in exercise to a MuscleWiki exercise page", () => {
+    for (const exercise of all) {
+      expect(exercise.guide, exercise.id).toMatch(/^https:\/\/musclewiki\.com\/exercise\/[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    }
+  })
+
+  it("send the exercises to the movement they are", () => {
+    const slug = (id: string) => all.find((exercise) => exercise.id === id)!.guide!.split("/").at(-1)
+    expect(slug("bench-press")).toBe("barbell-bench-press")
+    expect(slug("romanian-deadlift")).toBe("barbell-romanian-deadlift")
+    expect(slug("pec-deck")).toBe("machine-pec-fly")
+    expect(slug("lateral-raise")).toBe("dumbbell-lateral-raise")
+  })
+})

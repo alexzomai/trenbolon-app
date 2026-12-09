@@ -1760,3 +1760,19 @@ describe("the signal ends by itself", () => {
     expect(stopButton()).toBeInTheDocument()
   })
 })
+
+describe("exercise names", () => {
+  it("open the built-in exercise's MuscleWiki page in a new tab", () => {
+    render(<WorkoutTracker />)
+    const links = screen.getAllByRole("link", { name: /техника на MuscleWiki/ })
+    expect(links).toHaveLength(PULL.exercises.length)
+    const first = links[0]
+    expect(first).toHaveTextContent(PULL.exercises[0].name)
+    expect(first).toHaveAttribute("href", "https://musclewiki.com/exercise/machine-pulldown")
+    expect(first).toHaveAttribute("target", "_blank")
+    expect(first).toHaveAttribute("rel", "noopener noreferrer")
+    // Following the link marks nothing and starts no rest.
+    fireEvent.click(first)
+    expect(screen.getByText("0 / 18")).toBeInTheDocument()
+  })
+})

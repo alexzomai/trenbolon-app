@@ -23,6 +23,8 @@ export interface Exercise {
   reps: string
   /** Default weight, free-form, empty when the plan prescribes none. */
   weight: string
+  /** Technique page on MuscleWiki. Built-in exercises only, for now. */
+  guide?: string
 }
 
 export type WorkoutId = "pull" | "push" | "legs"
@@ -36,8 +38,37 @@ export interface Workout {
   exercises: readonly Exercise[]
 }
 
+/** Exercise pages of MuscleWiki, each one checked to exist. */
+const MUSCLE_WIKI = "https://musclewiki.com/exercise/"
+
+/**
+ * The closest MuscleWiki page for each built-in exercise. Where MuscleWiki has
+ * no exact match, the nearest movement stands in: the narrow-grip low row uses
+ * the seated cable row, the decline-bench crunch the plain crunch.
+ */
+const GUIDES: Record<string, string> = {
+  "lat-pulldown-wide": "machine-pulldown",
+  "seated-row": "machine-seated-cable-row",
+  "bent-over-row": "machine-seated-cable-row",
+  "rear-delt-raise": "dumbbell-rear-delt-fly",
+  "biceps-curl": "dumbbell-curl",
+  "back-hyperextension": "machine-45-degree-back-extension",
+  "bench-press": "barbell-bench-press",
+  "incline-press": "barbell-incline-bench-press",
+  "seated-dumbbell-press": "dumbbell-seated-overhead-press",
+  "lateral-raise": "dumbbell-lateral-raise",
+  "pec-deck": "machine-pec-fly",
+  "triceps-extension": "cable-bar-pushdown",
+  "leg-press": "machine-leg-press",
+  "romanian-deadlift": "barbell-romanian-deadlift",
+  "leg-curl": "machine-hamstring-curl",
+  "leg-extension": "machine-leg-extension",
+  "calf-raise": "machine-standing-calf-raises",
+  "decline-crunch": "crunches",
+}
+
 function exercise(id: string, name: string, sets: number, reps: string): Exercise {
-  return { id, name, sets, reps, weight: "" }
+  return { id, name, sets, reps, weight: "", guide: `${MUSCLE_WIKI}${GUIDES[id]}` }
 }
 
 const PULL: Workout = {

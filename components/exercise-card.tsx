@@ -89,7 +89,21 @@ export function ExerciseCard({
           >
             {index + 1}
           </span>
-          <span className="min-w-0 flex-1 break-words">{exercise.name}</span>
+          {exercise.guide ? (
+            // The name opens the exercise's technique page; the link styling
+            // stays quiet so the card still reads as a card, not a link list.
+            <a
+              href={exercise.guide}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${exercise.name} — техника на MuscleWiki, откроется в новой вкладке`}
+              className="min-w-0 flex-1 break-words underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none hover:decoration-foreground focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {exercise.name}
+            </a>
+          ) : (
+            <span className="min-w-0 flex-1 break-words">{exercise.name}</span>
+          )}
         </CardTitle>
 
         {/* Prescription and progress sit beside the title instead of on their own
