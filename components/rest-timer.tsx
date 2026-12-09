@@ -302,12 +302,13 @@ export function RestTimer({
           aria-expanded={settingsOpen}
           aria-controls={settingsId}
           onClick={() => setSettingsOpen((open) => !open)}
-          className="ml-auto h-10 px-3 text-sm font-normal"
+          aria-label={REST_SETTINGS_LABEL}
+          title={REST_SETTINGS_LABEL}
+          className="ml-auto size-10 px-0"
         >
-          {REST_SETTINGS_LABEL}
           <ChevronDown
             aria-hidden="true"
-            className={cn("size-4", settingsOpen && "rotate-180")}
+            className={cn("size-5 transition-transform duration-200", settingsOpen && "rotate-180")}
           />
         </Button>
       </div>
