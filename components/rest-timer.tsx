@@ -101,31 +101,35 @@ function SecondsField({
     setDraft(String(seconds))
     onApply(seconds)
     setApplied((count) => count + 1)
+    setFlashing(true)
   }
 
-  // A short green flash on the tick confirms the value was taken.
+  // A short green flash on the tick confirms the value was taken. The count
+  // only grows, so the icon replays its pop on each apply and never when
+  // the flash fades.
   const [applied, setApplied] = useState(0)
+  const [flashing, setFlashing] = useState(false)
   useEffect(() => {
-    if (applied === 0) return
-    const timeout = window.setTimeout(() => setApplied(0), 1200)
+    if (!flashing) return
+    const timeout = window.setTimeout(() => setFlashing(false), 1200)
     return () => window.clearTimeout(timeout)
-  }, [applied])
+  }, [flashing, applied])
 
   return (
     // One settings row: the title on the left, the seconds and a tick on the
     // right. The error wraps onto its own line under them.
-    <div className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+    <div className="flex min-h-13 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
       <Label htmlFor={id} className="min-w-0 flex-1 font-normal">
         {title}
       </Label>
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1">
         <Input
           id={id}
           value={draft}
           inputMode="numeric"
           autoComplete="off"
           aria-label={label}
-          className="h-9 w-[4.5rem] border-transparent bg-background px-3 text-right tabular-nums"
+          className="h-9 w-16 border-transparent bg-background px-3 text-right tabular-nums"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           onChange={(event) => setDraft(event.target.value)}
@@ -146,7 +150,7 @@ function SecondsField({
           title={applyLabel}
           className={cn(
             "size-9 text-success transition-colors duration-300 hover:bg-background hover:text-success",
-            applied > 0 && "bg-success text-white hover:bg-success hover:text-white"
+            flashing && "bg-success text-white hover:bg-success hover:text-white"
           )}
           onClick={apply}
         >
@@ -219,15 +223,20 @@ export function RestTimer({
     const open = { height: `${panel.scrollHeight}px`, marginTop: "12px", opacity: 1 }
     const shut = { height: "0px", marginTop: "0px", opacity: 0 }
     panel.style.overflow = "hidden"
+    // `fill: forwards` holds the last frame until the panel is really hidden:
+    // without it the browser would paint the full panel for one frame between
+    // the end of the animation and React hiding it.
     const animation = panel.animate(opening ? [shut, open] : [open, shut], {
-      duration: 280,
-      easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      duration: 260,
+      easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+      fill: "forwards",
     })
     panelAnimation.current = animation
     animation.onfinish = () => {
+      if (!opening) flushSync(() => setPanelShown(false))
       panel.style.overflow = ""
       panelAnimation.current = null
-      if (!opening) setPanelShown(false)
+      animation.cancel()
     }
   }
 
