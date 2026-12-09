@@ -1,13 +1,13 @@
 "use client"
 
-import { ChevronDown, Pause, Play, SkipForward, Timer } from "lucide-react"
+import { Check, ChevronDown, Pause, Play, SkipForward, Timer } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { REST_PRESETS, REST_SECONDS_MESSAGE, parseRestSeconds } from "@/lib/workout-plan"
 import {
@@ -62,11 +62,15 @@ export const SKIP_LABEL = "Пропустить"
  * negative or oversized draft is reported instead of being stored.
  */
 function SecondsField({
+  title,
   label,
   committed,
   onApply,
   applyLabel,
 }: {
+  /** The short title shown in the row. */
+  title: string
+  /** The full accessible name of the field. */
   label: string
   /** The stored value. A change from elsewhere (reset, reload) refills the draft. */
   committed: number
@@ -96,20 +100,32 @@ function SecondsField({
     setError(null)
     setDraft(String(seconds))
     onApply(seconds)
+    setApplied((count) => count + 1)
   }
 
+  // A short green flash on the tick confirms the value was taken.
+  const [applied, setApplied] = useState(0)
+  useEffect(() => {
+    if (applied === 0) return
+    const timeout = window.setTimeout(() => setApplied(0), 1200)
+    return () => window.clearTimeout(timeout)
+  }, [applied])
+
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <Label htmlFor={id} className="font-normal">
-        {label}
+    // One settings row: the title on the left, the seconds and a tick on the
+    // right. The error wraps onto its own line under them.
+    <div className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+      <Label htmlFor={id} className="min-w-0 flex-1 font-normal">
+        {title}
       </Label>
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         <Input
           id={id}
           value={draft}
           inputMode="numeric"
           autoComplete="off"
-          className="h-11 min-w-0 flex-1 tabular-nums"
+          aria-label={label}
+          className="h-9 w-[4.5rem] border-transparent bg-background px-3 text-right tabular-nums"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           onChange={(event) => setDraft(event.target.value)}
@@ -119,17 +135,34 @@ function SecondsField({
             apply()
           }}
         />
+        <span aria-hidden="true" className="text-sm text-muted-foreground">
+          с
+        </span>
         <Button
           type="button"
-          variant="secondary"
-          className="h-11 shrink-0 px-3 font-normal"
+          variant="ghost"
+          size="icon"
+          aria-label={applyLabel}
+          title={applyLabel}
+          className={cn(
+            "size-9 text-success transition-colors duration-300 hover:bg-background hover:text-success",
+            applied > 0 && "bg-success text-white hover:bg-success hover:text-white"
+          )}
           onClick={apply}
         >
-          {applyLabel}
+          <Check
+            key={applied}
+            aria-hidden="true"
+            className="size-5 motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-300"
+          />
         </Button>
       </div>
       {error && (
-        <p id={errorId} role="alert" className="text-sm text-destructive">
+        <p
+          id={errorId}
+          role="alert"
+          className="basis-full text-sm text-destructive motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1"
+        >
           {error}
         </p>
       )}
@@ -349,47 +382,55 @@ export function RestTimer({
       <div
         id={settingsId}
         hidden={!settingsOpen}
-        className={cn("flex flex-col gap-3", settingsOpen && "mt-3")}
+        className={cn("flex flex-col gap-2", settingsOpen && "mt-3")}
       >
-        <div className="flex min-h-11 flex-wrap items-center gap-2">
-          <Checkbox
-            id={timerId}
-            checked={timerEnabled}
-            onCheckedChange={(checked) => onTimerEnabledChange(checked === true)}
-            className="data-checked:border-success data-checked:bg-success data-checked:text-success-foreground"
-          />
-          <Label htmlFor={timerId} className="font-normal">
-            {TIMER_SWITCH_LABEL}
-          </Label>
+        {/* Grouped like a settings screen: switches in one group, durations in
+            the other, each row a title on the left and its control on the right.
+            Opening replays the groups' entrance, the second one a beat later. */}
+        <div className="divide-y divide-[#3d3d40] overflow-hidden rounded-2xl bg-secondary motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-300 motion-safe:fill-mode-backwards">
+          <div className="flex min-h-13 items-center gap-3 px-4 py-2">
+            <Label htmlFor={timerId} className="min-w-0 flex-1 font-normal">
+              {TIMER_SWITCH_LABEL}
+            </Label>
+            <Switch
+              id={timerId}
+              checked={timerEnabled}
+              onCheckedChange={onTimerEnabledChange}
+            />
+          </div>
+          <div className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2">
+            <Label htmlFor={soundId} className="min-w-0 flex-1 font-normal">
+              Звуковой сигнал в конце отдыха
+            </Label>
+            <Switch
+              id={soundId}
+              checked={soundEnabled}
+              disabled={!audioSupported}
+              onCheckedChange={onSoundChange}
+            />
+            {!audioSupported && (
+              <span className="basis-full text-xs text-muted-foreground">
+                Браузер не поддерживает воспроизведение звука
+              </span>
+            )}
+          </div>
         </div>
-        <SecondsField
-          label={CUSTOM_REST_FIELD_LABEL}
-          committed={rest.customSeconds}
-          applyLabel={APPLY_LABEL}
-          onApply={(seconds) => onSelectDuration(seconds, { mode: "custom" })}
-        />
-        <SecondsField
-          label={EXERCISE_REST_FIELD_LABEL}
-          committed={rest.exerciseSeconds}
-          applyLabel={APPLY_LABEL}
-          onApply={(seconds) => onSelectDuration(seconds, { kind: "exercise" })}
-        />
-        <div className="flex min-h-11 flex-wrap items-center gap-2">
-          <Checkbox
-            id={soundId}
-            checked={soundEnabled}
-            disabled={!audioSupported}
-            onCheckedChange={(checked) => onSoundChange(checked === true)}
-            className="data-checked:border-success data-checked:bg-success data-checked:text-success-foreground"
+
+        <div className="divide-y divide-[#3d3d40] overflow-hidden rounded-2xl bg-secondary motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-300 motion-safe:fill-mode-backwards motion-safe:delay-75">
+          <SecondsField
+            title="Между подходами"
+            label={CUSTOM_REST_FIELD_LABEL}
+            committed={rest.customSeconds}
+            applyLabel={APPLY_LABEL}
+            onApply={(seconds) => onSelectDuration(seconds, { mode: "custom" })}
           />
-          <Label htmlFor={soundId} className="font-normal">
-            Звуковой сигнал в конце отдыха
-          </Label>
-          {!audioSupported && (
-            <span className="text-xs text-muted-foreground">
-              — браузер не поддерживает воспроизведение звука
-            </span>
-          )}
+          <SecondsField
+            title="Между упражнениями"
+            label={EXERCISE_REST_FIELD_LABEL}
+            committed={rest.exerciseSeconds}
+            applyLabel={APPLY_LABEL}
+            onApply={(seconds) => onSelectDuration(seconds, { kind: "exercise" })}
+          />
         </div>
       </div>
 

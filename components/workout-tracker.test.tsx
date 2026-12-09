@@ -1584,14 +1584,14 @@ describe("the collapsible rest settings panel", () => {
     expect(screen.getByLabelText(CUSTOM_REST_FIELD_LABEL)).toBeInTheDocument()
     expect(screen.getByLabelText(EXERCISE_REST_FIELD_LABEL)).toBeInTheDocument()
     expect(
-      screen.queryByRole("checkbox", { name: /Звуковой сигнал/ })
+      screen.queryByRole("switch", { name: /Звуковой сигнал/ })
     ).not.toBeInTheDocument()
 
     fireEvent.click(settingsToggle())
 
     expect(settingsToggle()).toHaveAttribute("aria-expanded", "true")
     expect(settingsPanel()).not.toHaveAttribute("hidden")
-    expect(screen.getByRole("checkbox", { name: /Звуковой сигнал/ })).toBeInTheDocument()
+    expect(screen.getByRole("switch", { name: /Звуковой сигнал/ })).toBeInTheDocument()
     expect(
       within(settingsPanel()).getAllByRole("button", { name: APPLY_LABEL })
     ).toHaveLength(2)
