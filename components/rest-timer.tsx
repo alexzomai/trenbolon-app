@@ -182,7 +182,7 @@ export function RestTimer({
   return (
     <section
       aria-labelledby={headingId}
-      className="rounded-xl border border-border bg-muted px-3 py-3 sm:px-4"
+      className="rounded-2xl border border-border bg-muted px-3 py-3 sm:px-4"
     >
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <h2

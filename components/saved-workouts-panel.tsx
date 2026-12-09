@@ -222,7 +222,7 @@ export function SavedWorkoutsPanel({ state, onStart }: SavedWorkoutsPanelProps) 
                       <button
                         type="button"
                         aria-label={`Запустить ${workout.title}`}
-                        className="flex min-h-14 w-full flex-col justify-center rounded-xl border border-border px-3 py-2 text-left outline-none transition duration-200 hover:bg-secondary motion-safe:active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50"
+                        className="flex min-h-14 w-full flex-col justify-center rounded-2xl border border-border px-4 py-2 text-left outline-none transition duration-200 hover:bg-secondary motion-safe:active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50"
                         onClick={() => (isInProgress(state) ? setPendingStart(workout) : start(workout))}
                       >
                         <span className="font-semibold break-words">{workout.title}</span>
@@ -262,7 +262,7 @@ export function SavedWorkoutsPanel({ state, onStart }: SavedWorkoutsPanelProps) 
                   value={draft}
                   spellCheck={false}
                   placeholder={SAMPLE_TEXT}
-                  className="min-h-48 w-full rounded-lg border border-input bg-transparent p-2.5 font-mono text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
+                  className="min-h-48 w-full rounded-2xl border border-input bg-transparent p-3.5 font-mono text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
                   onChange={(event) => {
                     setDraft(event.target.value)
                     setSaveError(null)
