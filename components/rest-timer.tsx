@@ -200,6 +200,46 @@ export function RestTimer({
   // The panel is only hidden, never unmounted: a draft typed into a seconds
   // field and the running countdown survive closing it.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Stays true while the panel slides shut, so it is hidden only at the end.
+  const [panelShown, setPanelShown] = useState(false)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const panelAnimation = useRef<Animation | null>(null)
+
+  // The panel grows from and shrinks to nothing, top margin included, so
+  // the cards below glide instead of jumping in both directions.
+  const slidePanel = (opening: boolean) => {
+    const panel = panelRef.current
+    panelAnimation.current?.cancel()
+    panelAnimation.current = null
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    if (!panel || typeof panel.animate !== "function" || reduce) {
+      if (!opening) setPanelShown(false)
+      return
+    }
+    const open = { height: `${panel.scrollHeight}px`, marginTop: "12px", opacity: 1 }
+    const shut = { height: "0px", marginTop: "0px", opacity: 0 }
+    panel.style.overflow = "hidden"
+    const animation = panel.animate(opening ? [shut, open] : [open, shut], {
+      duration: 280,
+      easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    })
+    panelAnimation.current = animation
+    animation.onfinish = () => {
+      panel.style.overflow = ""
+      panelAnimation.current = null
+      if (!opening) setPanelShown(false)
+    }
+  }
+
+  const toggleSettings = () => {
+    const opening = !settingsOpen
+    setSettingsOpen(opening)
+    if (opening) {
+      // Show first, then measure and grow once the browser has laid it out.
+      flushSync(() => setPanelShown(true))
+    }
+    slidePanel(opening)
+  }
 
   const slotRef = useRef<HTMLDivElement>(null)
   const timeRef = useRef<HTMLParagraphElement>(null)
@@ -363,7 +403,7 @@ export function RestTimer({
           variant="secondary"
           aria-expanded={settingsOpen}
           aria-controls={settingsId}
-          onClick={() => setSettingsOpen((open) => !open)}
+          onClick={toggleSettings}
           aria-label={
             customSelected ? `${REST_SETTINGS_LABEL}, своё время ${rest.customSeconds} с` : REST_SETTINGS_LABEL
           }
@@ -381,8 +421,9 @@ export function RestTimer({
           only applied when open: a `hidden` box must add no vertical space. */}
       <div
         id={settingsId}
-        hidden={!settingsOpen}
-        className={cn("flex flex-col gap-2", settingsOpen && "mt-3")}
+        ref={panelRef}
+        hidden={!panelShown}
+        className={cn("flex flex-col gap-2", panelShown && "mt-3")}
       >
         {/* Grouped like a settings screen: switches in one group, durations in
             the other, each row a title on the left and its control on the right.
