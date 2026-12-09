@@ -1605,6 +1605,37 @@ describe("the collapsible rest settings panel", () => {
     expect(screen.getByText("Готов к старту")).toHaveClass("sr-only")
   })
 
+  it("slides shut before it is hidden", () => {
+    const animations: { keyframes: Keyframe[]; finish: () => void }[] = []
+    const original = (HTMLElement.prototype as { animate?: unknown }).animate
+    HTMLElement.prototype.animate = function (keyframes: Keyframe[] | PropertyIndexedKeyframes | null) {
+      const animation = { onfinish: null as null | (() => void), cancel() {} }
+      animations.push({
+        keyframes: keyframes as Keyframe[],
+        finish: () => act(() => animation.onfinish?.()),
+      })
+      return animation as unknown as Animation
+    }
+    try {
+      render(<WorkoutTracker />)
+      fireEvent.click(settingsToggle())
+      expect(settingsPanel()).not.toHaveAttribute("hidden")
+      expect(animations.at(-1)!.keyframes.at(-1)).toMatchObject({ opacity: 1 })
+      animations.at(-1)!.finish()
+
+      fireEvent.click(settingsToggle())
+      expect(settingsToggle()).toHaveAttribute("aria-expanded", "false")
+      // Still on screen while it shrinks to nothing…
+      expect(settingsPanel()).not.toHaveAttribute("hidden")
+      expect(animations.at(-1)!.keyframes.at(-1)).toMatchObject({ height: "0px", opacity: 0 })
+      // …and hidden once the animation is over.
+      animations.at(-1)!.finish()
+      expect(settingsPanel()).toHaveAttribute("hidden")
+    } finally {
+      ;(HTMLElement.prototype as { animate?: unknown }).animate = original
+    }
+  })
+
   it("keeps the timer switch inside the collapsed settings", () => {
     render(<WorkoutTracker />)
     expect(settingsPanel()).toContainElement(screen.getByLabelText(TIMER_SWITCH_LABEL))
