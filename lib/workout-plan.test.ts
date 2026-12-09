@@ -45,12 +45,12 @@ const SOURCE: Record<string, readonly (readonly [string, number, string])[]> = {
 }
 
 describe("plan shape", () => {
-  it("offers exactly three workouts, Pull first", () => {
-    expect(WORKOUT_IDS).toEqual(["pull", "push", "legs"])
+  it("offers exactly three workouts, Chest first, Back by default", () => {
+    expect(WORKOUT_IDS).toEqual(["push", "pull", "legs"])
     expect(DEFAULT_WORKOUT_ID).toBe("pull")
     expect(WORKOUT_IDS.map((id) => WORKOUTS[id].label)).toEqual([
-      "Спина",
       "Грудь",
+      "Спина",
       "Ноги",
     ])
   })

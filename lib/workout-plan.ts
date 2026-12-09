@@ -1,6 +1,6 @@
 /**
  * Static workout plans — a local snapshot of the Obsidian note
- * "План тренировок.md" (Спина, бицепс / Грудь, плечи, трицепс / Ноги, пресс). Nothing here is fetched or synced
+ * "План тренировок.md" (Грудь, плечи, трицепс / Спина, бицепс / Ноги, пресс). Nothing here is fetched or synced
  * at runtime; editing this file is how the plan changes.
  *
  * The plan itself never changes while the app runs. Only the per-exercise
@@ -113,10 +113,10 @@ const LEGS: Workout = {
   ],
 }
 
-export const WORKOUTS: Record<WorkoutId, Workout> = { pull: PULL, push: PUSH, legs: LEGS }
+export const WORKOUTS: Record<WorkoutId, Workout> = { push: PUSH, pull: PULL, legs: LEGS }
 
 /** Selector order, matching the plan. */
-export const WORKOUT_IDS = ["pull", "push", "legs"] as const
+export const WORKOUT_IDS = ["push", "pull", "legs"] as const
 
 export const DEFAULT_WORKOUT_ID: WorkoutId = "pull"
 
