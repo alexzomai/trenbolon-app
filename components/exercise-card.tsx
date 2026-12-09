@@ -187,7 +187,7 @@ export function ExerciseCard({
             clear of the pill's top and bottom edges. */}
         <div
           className={cn(
-            "grid overflow-hidden bg-secondary",
+            "isolate grid overflow-hidden bg-secondary",
             visible.length > SETS_PER_ROW ? "rounded-3xl" : "rounded-full"
           )}
           style={{
@@ -207,8 +207,12 @@ export function ExerciseCard({
               className={cn(
                 setIndex % SETS_PER_ROW !== 0 &&
                   "before:absolute before:top-1/2 before:left-0 before:h-7 before:w-0.5 before:-translate-x-1/2 before:-translate-y-1/2 before:bg-[#3d3d40]",
-                "relative h-11 min-w-0 rounded-none border-0 px-1 text-base font-normal tabular-nums duration-200 focus-visible:ring-inset active:brightness-90",
-                isDone && "bg-success-muted text-foreground hover:bg-success-muted"
+                "relative h-11 min-w-0 rounded-none border-0 px-1 text-base font-normal tabular-nums duration-200 focus-visible:ring-inset active:bg-[#3a3a3c]",
+                // The end buttons carry the pill's rounding themselves: Safari
+                // can briefly drop the container's clip while a child repaints.
+                visible.length <= SETS_PER_ROW && setIndex === 0 && "rounded-l-full",
+                visible.length <= SETS_PER_ROW && setIndex === visible.length - 1 && "rounded-r-full",
+                isDone && "bg-success-muted text-foreground hover:bg-success-muted active:bg-success-muted"
               )}
             >
               {/* The button's place in the row already says which set it is, so
