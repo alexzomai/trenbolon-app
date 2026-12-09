@@ -183,11 +183,11 @@ export function ExerciseCard({
           )}
         </div>
 
-        {/* One segmented control: the 1 px gaps let a lighter grey show
-            through as the grey dividers between the sets. */}
+        {/* One segmented control: short grey dividers between the sets, kept
+            clear of the pill's top and bottom edges. */}
         <div
           className={cn(
-            "grid gap-px overflow-hidden bg-[#48484a]",
+            "grid overflow-hidden bg-secondary",
             visible.length > SETS_PER_ROW ? "rounded-3xl" : "rounded-full"
           )}
           style={{
@@ -205,7 +205,9 @@ export function ExerciseCard({
               }`}
               onClick={() => onToggleSet(setIndex)}
               className={cn(
-                "h-11 min-w-0 rounded-none border-0 px-1 text-base font-normal tabular-nums duration-200 focus-visible:ring-inset active:brightness-90",
+                setIndex % SETS_PER_ROW !== 0 &&
+                  "before:absolute before:top-1/2 before:left-0 before:h-5 before:w-px before:-translate-y-1/2 before:bg-[#48484a]",
+                "relative h-11 min-w-0 rounded-none border-0 px-1 text-base font-normal tabular-nums duration-200 focus-visible:ring-inset active:brightness-90",
                 isDone && "bg-success-muted text-foreground hover:bg-success-muted"
               )}
             >
