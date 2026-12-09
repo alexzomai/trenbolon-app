@@ -255,8 +255,9 @@ export function RestTimer({
             </Button>
           )
         })}
-        {/* A round button after the presets opens the settings. Once an own
-            duration is in use it is outlined like a selected preset. */}
+        {/* A round button after the presets opens the settings. It is never
+            outlined: an own duration shows as no preset being selected, and
+            the big timer already reads that duration. */}
         <Button
           type="button"
           variant="secondary"
@@ -267,10 +268,7 @@ export function RestTimer({
             customSelected ? `${REST_SETTINGS_LABEL}, своё время ${rest.customSeconds} с` : REST_SETTINGS_LABEL
           }
           title={REST_SETTINGS_LABEL}
-          className={cn(
-            "size-10 shrink-0 px-0",
-            customSelected && "border-selected text-foreground"
-          )}
+          className="size-10 shrink-0 px-0"
         >
           <ChevronDown
             aria-hidden="true"
