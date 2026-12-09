@@ -1599,6 +1599,11 @@ describe("the collapsible rest settings panel", () => {
     expect(settingsToggle()).toHaveAttribute("aria-expanded", "false")
   })
 
+  it("shows no «Готов к старту» caption, only tells screen readers", () => {
+    render(<WorkoutTracker />)
+    expect(screen.getByText("Готов к старту")).toHaveClass("sr-only")
+  })
+
   it("keeps the timer switch inside the collapsed settings", () => {
     render(<WorkoutTracker />)
     expect(settingsPanel()).toContainElement(screen.getByLabelText(TIMER_SWITCH_LABEL))

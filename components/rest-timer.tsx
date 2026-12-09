@@ -181,7 +181,14 @@ export function RestTimer({
           Отдых
         </h2>
         <p className="ml-auto text-[13px] text-muted-foreground" aria-live="polite">
-          {timerEnabled ? TIMER_STATUS_LABELS[timer.status] : TIMER_DISABLED_LABEL}
+          {/* «Готов к старту» is only noise on screen; screen readers keep it. */}
+          {timerEnabled && isIdle ? (
+            <span className="sr-only">{TIMER_STATUS_LABELS.idle}</span>
+          ) : timerEnabled ? (
+            TIMER_STATUS_LABELS[timer.status]
+          ) : (
+            TIMER_DISABLED_LABEL
+          )}
         </p>
       </div>
 
