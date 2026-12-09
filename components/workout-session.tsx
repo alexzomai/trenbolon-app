@@ -400,7 +400,7 @@ export function WorkoutSession({ hydrated }: WorkoutSessionProps) {
       {complete && (
         <p
           role="status"
-          className="mt-4 rounded-xl border border-success bg-success-muted px-4 py-3 text-sm motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-300"
+          className="mt-4 rounded-2xl border border-success bg-success-muted px-4 py-3 text-sm motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-300"
         >
           Тренировка завершена — отмечены все {total} подходов. Отличная работа!
         </p>

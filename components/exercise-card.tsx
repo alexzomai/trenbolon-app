@@ -70,7 +70,7 @@ export function ExerciseCard({
     <Card
       size="sm"
       className={cn(
-        "gap-2.5 rounded-xl bg-card ring-1 ring-border transition-shadow duration-300 [--card-spacing:--spacing(3)]",
+        "gap-2.5 rounded-2xl bg-card ring-1 ring-border transition-shadow duration-300 [--card-spacing:--spacing(3)]",
         // Completed cards recede rather than shout: a green hairline, no fill.
         finished && "ring-success/40"
       )}
@@ -83,7 +83,7 @@ export function ExerciseCard({
             aria-hidden="true"
             data-slot="exercise-number"
             className={cn(
-              "mt-px grid size-6 shrink-0 place-items-center rounded-md bg-secondary text-xs font-semibold tabular-nums transition-colors duration-300",
+              "mt-px grid size-6 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold tabular-nums transition-colors duration-300",
               finished ? "text-success" : "text-muted-foreground"
             )}
           >
